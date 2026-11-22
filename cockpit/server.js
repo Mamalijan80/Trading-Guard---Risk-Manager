@@ -342,6 +342,13 @@ const ACK_FILE  = 'mamal_ack.csv';
 // Eroeffnen ist davon unberuehrt: eine Order aus dem Browser laeuft durch dieselbe Funktion
 // wie ein Klick aufs Panel, mit denselben neunzehn Pruefungen davor. Was dort abgelehnt wird,
 // wird auch von hier abgelehnt, mit demselben Grund.
+// Scharflege-Schluessel -> Befehls-ID. Gegen den Doppel-POST: zwei Seiten, zwei Tabs oder
+// ein abgespielter Request ergeben EINE Order statt zwei. Nur im Speicher und absichtlich -
+// nach einem Neustart des Servers ist nichts mehr scharf, was vorher scharf war.
+const cmdKeys = new Map();
+const CMD_KEY_TTL_MS = 120000;   // so lange wie InpCmdMaxAgeSec im EA (:131)
+const OPEN_MAX_ARM_MS = 15000;   // nur fuer buy/sell: hoechstalter der Absicht
+
 const CMDS = {
   endday:   { sym: false, arg: '', was: 'Selbstsperre bis Server-Mitternacht' },
   flat:     { sym: false, arg: '', was: 'alle Positionen schliessen' },
@@ -1284,8 +1291,28 @@ function handler(req, res) {
     if (symRaw && !/^[^|\r\n]{1,32}$/.test(symRaw))
       return sendJson(res, { ok: false, error: 'Dieses Symbol ist nicht verwendbar.' });
     const sym = symRaw;
-    const a1  = (u.searchParams.get('a1')  || '').replace(/[^0-9.\-]/g, '').slice(0, 20);
-    const a2  = (u.searchParams.get('a2')  || '').replace(/[^0-9.\-]/g, '').slice(0, 20);
+    // Zahlen: PRUEFEN und ablehnen, nicht zurechtschneiden - dieselbe Haltung wie beim
+    //   Symbol fuenf Zeilen darueber, und aus demselben Grund. Das alte
+    //   replace(/[^0-9.-]/g,'') hat aus "1,2345" die Zahl 12345 gemacht und aus einem
+    //   deutsch formatierten Etikett "4.312,50" die Zahl 431250: ein Stop um
+    //   Zehnerpotenzen daneben, erzeugt aus einer voellig sauberen Geste. Genau diese
+    //   Zahl geht in CalcLot und bestimmt die Positionsgroesse.
+    //   Ein einzelnes Komma wird geheilt (deutsche Tastatur), alles andere abgelehnt -
+    //   ein Tausenderpunkt ergibt dann zwei Trenner und fliegt auf.
+    const numArg = (raw, feld) => {
+      const t = String(raw == null ? '' : raw).trim();
+      if (!t) return { ok: true, v: '' };
+      const v = t.replace(',', '.');                 // genau EINES, absichtlich
+      if (t.length > 20 || !/^-?\d+(\.\d+)?$/.test(v)) return { ok: false, error:
+        feld + ' ist keine einfache Zahl: "' + t.slice(0, 24) + '". Erwartet wird z. B.'
+        + ' 1.2345 oder 1,2345 - ohne Tausenderpunkt und ohne Leerzeichen.' };
+      return { ok: true, v: v };
+    };
+    const r1 = numArg(u.searchParams.get('a1'), def.arg || 'Der Wert');
+    if (!r1.ok) return sendJson(res, { ok: false, error: r1.error });
+    const r2 = numArg(u.searchParams.get('a2'), 'Der zweite Wert');
+    if (!r2.ok) return sendJson(res, { ok: false, error: r2.error });
+    const a1 = r1.v, a2 = r2.v;
     if (def.sym && !sym) return sendJson(res, { ok: false, error: 'Dieser Befehl braucht ein Symbol.' });
     if (def.arg && !a1)  return sendJson(res, { ok: false, error: 'Dieser Befehl braucht ' + def.arg + '.' });
 
@@ -1307,7 +1334,40 @@ function handler(req, res) {
           + 'Befehle gehen nur an Charts mit dem EA: ' + act.join(', ') });
     }
 
-    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    // Wie alt ist die Absicht? Der Browser schickt, wie viele Millisekunden seit dem
+    //   Scharflegen vergangen sind - eine OERTLICHE Differenz, also unabhaengig davon, ob
+    //   seine Uhr mit der des Servers uebereinstimmt. Ein Niveau, das auf einem drei
+    //   Sekunden alten Bild gesetzt wurde, darf keine zwei Minuten spaeter noch feuern.
+    //   Nur fuer Eroeffnungen: flat, closesym und be duerfen alt sein, die schliessen.
+    //   Fehlt die Angabe (aeltere Oberflaeche), wird nicht geprueft statt alles zu sperren.
+    if (def.opens) {
+      const armed = Number(u.searchParams.get('armedms'));
+      if (Number.isFinite(armed) && armed > OPEN_MAX_ARM_MS) return sendJson(res, { ok: false,
+        error: 'Dieses Niveau ist ' + Math.round(armed / 1000) + ' s alt. Fuer eine Eroeffnung'
+        + ' sind hoechstens ' + Math.round(OPEN_MAX_ARM_MS / 1000) + ' s zugelassen - setz es neu.' });
+    }
+
+    // Derselbe Griff darf nicht zwei Positionen ergeben. Der Browser erzeugt beim
+    //   Scharflegen EINEN Schluessel und schickt ihn mit; wir bilden ihn auf DIESELBE
+    //   Befehls-ID ab, statt eine neue zu erzeugen. Damit sind Doppeltipp, zweiter Tab,
+    //   neu geladene Seite und ein abgespielter Request EINE Order.
+    //   Warum hier und nicht im Browser: die Bremse CMDBUSY im Dashboard gilt nur
+    //   innerhalb EINER Seite. Zwei Seiten wissen nichts voneinander, der Server schon.
+    //   Die Verriegelung im EA greift nur gegen dieselbe ID - also muss die ID dieselbe sein.
+    const keyRaw = (u.searchParams.get('key') || '').replace(/[^a-z0-9]/gi, '').slice(0, 32);
+    let id = null;
+    if (keyRaw) {
+      const k = acct + '|' + cmd + '|' + (def.sym ? sym : '') + '|' + a1 + '|' + keyRaw;
+      const now = Date.now();
+      for (const [kk, vv] of cmdKeys) if (now - vv.at > CMD_KEY_TTL_MS) cmdKeys.delete(kk);
+      const seen = cmdKeys.get(k);
+      if (seen) return sendJson(res, { ok: true, id: seen.id, cmd, sym: def.sym ? sym : '',
+        opens: !!def.opens, deduped: true });
+      id = now.toString(36) + Math.random().toString(36).slice(2, 6);
+      cmdKeys.set(k, { id: id, at: now });
+    } else {
+      id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    }
     try { appendCmd(dir, id, cmd, def.sym ? sym : '', a1, a2); }
     catch (e) { return sendJson(res, { ok: false, error: 'Konnte den Befehl nicht ablegen: ' + e.message }); }
     return sendJson(res, { ok: true, id, cmd, sym: def.sym ? sym : '', opens: !!def.opens });
