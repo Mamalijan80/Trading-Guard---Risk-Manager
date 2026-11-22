@@ -1334,10 +1334,16 @@ function handler(req, res) {
           + 'Befehle gehen nur an Charts mit dem EA: ' + act.join(', ') });
     }
 
-    // Wie alt ist die Absicht? Der Browser schickt, wie viele Millisekunden seit dem
-    //   Scharflegen vergangen sind - eine OERTLICHE Differenz, also unabhaengig davon, ob
-    //   seine Uhr mit der des Servers uebereinstimmt. Ein Niveau, das auf einem drei
-    //   Sekunden alten Bild gesetzt wurde, darf keine zwei Minuten spaeter noch feuern.
+    // Wie alt ist die PREISINFORMATION, aus der dieses Niveau entstanden ist? Der Browser
+    //   schickt eine OERTLICHE Differenz, also unabhaengig davon, ob seine Uhr mit der des
+    //   Servers uebereinstimmt. Ein Niveau, das auf einem drei Sekunden alten Bild gesetzt
+    //   wurde, darf keine zwei Minuten spaeter noch feuern.
+    //   v0.74-Praezisierung: hier stand "Alter der Absicht". Die Abstandsleiter im
+    //   Dashboard waehlt eine PUNKTZAHL und rechnet den Preis erst beim Druecken aus dem
+    //   dann neuesten Kurs - sie schickt darum Bildalter + Haltedauer, nicht die Zeit seit
+    //   dem Tippen. Das ist genau das, was der Satz oben verlangt: ein Abstand veraltet
+    //   nicht, ein Preis schon. Der alte Weg ueber das Textfeld schickt weiterhin gar
+    //   nichts und wird - wie unten beschrieben - nicht geprueft.
     //   Nur fuer Eroeffnungen: flat, closesym und be duerfen alt sein, die schliessen.
     //   Fehlt die Angabe (aeltere Oberflaeche), wird nicht geprueft statt alles zu sperren.
     if (def.opens) {
