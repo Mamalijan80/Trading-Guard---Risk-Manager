@@ -48,6 +48,17 @@ const auth  = require('./auth');
   } catch (e) { /* keine Datei -> nichts zu tun */ }
 })();
 
+// ── v0.75: EINE Versionsquelle fuer das Cockpit ─────────────────────────────
+// Der EA hat seit jeher EA_VER und schreibt die Nummer in Log UND Zustands-JSON; die
+// Fusszeile des Dashboards zeigt sie als "EA v...". Das Cockpit hatte nichts davon: seine
+// Version stand ausschliesslich in Kommentaren, und package.json lief drei Nummern
+// hinterher. Damit war die eine Frage, die eine Prop-Firma im Streitfall stellt — welcher
+// Stand lief an Tag X auf dem Konto? — fuer die Haelfte des Werkzeugs nicht beantwortbar.
+// Diese Konstante ist ab hier die einzige Quelle. Sie geht in die Startausgabe, in /state
+// und von dort in die Fusszeile. Beim Hochzaehlen NUR hier anfassen — package.json traegt
+// dieselbe Nummer, und cockpit/vercheck.py haelt beide zusammen.
+const SRV_VER = '0.75';
+
 // PORT ohne Praefix ist die Konvention der PaaS-Anbieter (Railway, Heroku, Fly) — sie geben
 // den Port vor. MAMAL_PORT hat Vorrang, damit lokal nichts kippt.
 const PORT = Number(process.env.MAMAL_PORT || process.env.PORT) || 8730;
@@ -1230,7 +1241,7 @@ function handler(req, res) {
   //   kaeme in einem Container an, den kein MetaTrader liest). Ohne dieses Kennzeichen hat die
   //   Oberflaeche davon nichts gewusst und zeigte "Kaufen"/"Verkaufen" voll bedienbar an —
   //   am Handy der gefaehrlichst aussehende Knopf der Seite, und er konnte nie etwas ausloesen.
-  if (p === '/state')     return sendJson(res, { ok: true, state: readState(acct), ageMs: stateAgeMs(acct), serverPort: PORT, relay: !!RELAY_ROOT, accounts: accountsList() });
+  if (p === '/state')     return sendJson(res, { ok: true, state: readState(acct), ageMs: stateAgeMs(acct), serverPort: PORT, srv: SRV_VER, relay: !!RELAY_ROOT, accounts: accountsList() });
   if (p === '/accounts')  return sendJson(res, accountsList());
   // v0.45-fix (Verify): filter FIRST, cap AFTERWARDS. Before, slice(-80) cut into the raw data, so that
   // periodic INFO lines pushed real events out of the cockpit list.
@@ -1605,7 +1616,7 @@ server.on('error', (e) => {
 });
 
 server.listen(PORT, BIND, () => {
-  console.log('\n  Mamal-Trading Cockpit laeuft');
+  console.log('\n  Mamal-Trading Cockpit v' + SRV_VER + ' laeuft');
   console.log('  → ' + SCHEME + '://' + (IS_LOCAL_BIND ? 'localhost' : (EXTRA_HOSTS[0] || BIND)) + ':' + PORT);
   if (auth.isConfigured()) {
     const src = auth.configSource();

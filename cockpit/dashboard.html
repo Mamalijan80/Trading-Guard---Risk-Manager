@@ -2114,7 +2114,10 @@ async function tick(){
     // v0.73-fix: Die Fusszeile wurde inline gebaut und stand darum in JEDER
     //   Sprache auf Deutsch, waehrend foot.status uebersetzt in der Tabelle lag
     //   und nie abgerufen wurde.
-    st.innerHTML=`<span class="${cls}">●</span> ${t('foot.status',{0:ltr(esc(j.state.srvtime)),1:txt,2:esc(j.state.v||'?'),3:esc(j.state.profile)})}${j.state.funded?' (FUNDED)':''} · ${portTx}`;
+    // v0.75: Cockpit-Version mit in die Fusszeile. Sie kommt NICHT aus j.state (das schreibt
+    //   der EA), sondern als j.srv direkt vom Server — darum steht sie auch dann noch da,
+    //   wenn der EA laengst nichts mehr liefert und j.state.v auf '?' faellt.
+    st.innerHTML=`<span class="${cls}">●</span> ${t('foot.status',{0:ltr(esc(j.state.srvtime)),1:txt,2:esc(j.state.v||'?'),3:esc(j.state.profile),4:esc(j.srv||'?')})}${j.state.funded?' (FUNDED)':''} · ${portTx}`;
   }catch(e){ fetchFail(); }
   if(ok) failStreak=0;
   try{ const jr=await (await fetch('/journal'+AQ())).json(); renderJournal(jr); renderTilt(jr); }catch(e){ fetchFail(); }
