@@ -1,6 +1,6 @@
 # Tier-1 Rule Test Matrix — Mamal-Trading
 
-_As of: 2026-07-20, against EA v0.35 (R22 "Nur Panel-Trades" / panel trades only + persistent R7 grace + healing period). Order = liability risk (axis 3), descending. Test on **demo** only. Check off: ☐ open · ✅ passed · ❌ bug._
+_As of: 2026-12-18, against EA v0.73 / cockpit v0.75 (tests 0–4 were written against EA v0.35 and are unchanged; test 5 is new for the v0.74 distance ladder) (R22 "Nur Panel-Trades" / panel trades only + persistent R7 grace + healing period). Order = liability risk (axis 3), descending. Test on **demo** only. Check off: ☐ open · ✅ passed · ❌ bug._
 
 > **Ground rule:** Every test is a promised feature. Anything marked ❌ here you may NOT promise in marketing until it is ✅.
 
@@ -107,6 +107,105 @@ _(Alternatively the test triggers `daylock`/`maxlock` via `InpTestMode=true` —
 |---|---|---|---|
 | 4.1 | Panel BUY click | Order in the correct direction, SL+TP set, Magic 990201 | ☐ |
 | 4.2 | Click on the SL line vs. the button | Button triggers a trade, clicking the SL line does NOT (bounds guard) | ☐ |
+
+---
+
+## Test 5 — DISTANCE LADDER / hold-to-fire (v0.74, cockpit) — **new, and the browser is now an order source**
+
+Until v0.74 an order from the browser needed a typed number and a `confirm()`. Now a tap arms and 600 ms of holding fires. That removes the dialog from the path, so the gesture itself has to carry the safety — and **a gesture can be faked by the environment in ways a click cannot**: a backgrounded tab, a locked screen, a replayed request, a second phone.
+
+> **Ground rule for this whole section (from the two object lessons in [`STATUS.md`](STATUS.md)): read the EFFECT, never the browser's own display.** The ladder paints its own state; a painted “abgebrochen” proves nothing. For every row below, the verdict is read from one of:
+> * `MQL4/Files/mamal_cmdq.txt` — is there a queue entry, and **how many**?
+> * `MQL4/Files/mamal_ack.csv` — the receipt, with the EA's own reason
+> * the journal CSV — `OPEN` / `BLOCKED` lines
+> * the terminal's own trade list — does a position exist?
+>
+> “The page says nothing was sent” is not a pass. **“`mamal_cmdq.txt` has no new line” is.**
+
+### 5a — Priority 1: an order with no finger on the button
+
+The one failure class this gesture can produce and a click cannot. `requestAnimationFrame` **stops** in a background tab; without a bound, a hold would sit frozen and on return `el` would be huge, `p>=1`, and the order would go out. Two bolts exist (`el > D_HOLD_MS*3` = 1800 ms in `dStep`, plus a `visibilitychange` abort). **Test both separately — either one alone would already be enough to pass the other's case, which is exactly why one of them could be broken without anyone noticing.**
+
+| # | Setup | Steps | Expected | Status |
+|---|---|---|---|---|
+| 5.1 | Armed, finger on BUY | Start holding, **switch to another app after ~200 ms**, wait 5 s, come back | **No order.** `mamal_cmdq.txt` unchanged, no `OPEN`. Message `dist.why.cancelled`. | ☐ |
+| 5.2 | Armed, finger on BUY | Start holding, **lock the screen**, unlock after 10 s | **No order**, same evidence as 5.1 | ☐ |
+| 5.3 | Armed, finger on BUY (phone) | Hold, pull down the notification shade, release, come back | **No order** | ☐ |
+| 5.4 | As 5.1, but with `visibilitychange` disabled in the console | Repeat 5.1 | **Still no order** — proves the 1800 ms bound bites on its own | ☐ |
+| 5.5 | As 5.1, but with the 1800 ms bound raised in the console | Repeat 5.1 | **Still no order** — proves the visibility bolt bites on its own | ☐ |
+
+**If 5.1–5.5 is ❌: stop.** An order without a gesture is worse than every bug below it, because the trader cannot even tell it happened.
+
+### 5b — Direction and arming
+
+| # | Setup | Steps | Expected | Status |
+|---|---|---|---|---|
+| 5.6 | Tap a rung in the **buy** ladder | Hold **1 s on SELL** | **Nothing.** The button carries `disabled` in the DOM and fires no `pointerdown`; no queue entry | ☐ |
+| 5.7 | Armed | Wait **>20 s**, then press | No order; `dist.why.expired`; no queue entry | ☐ |
+| 5.8 | Armed | Hold **~300 ms** and release | No order; no queue entry | ☐ |
+| 5.9 | Armed on EURUSD | **Switch the symbol** in the dropdown | Arming cleared (`DSEL=0`), ladder repainted for the new symbol — the same point count is a different price | ☐ |
+| 5.10 | Armed, price near the level | Hold while the price runs **through** your level | Gesture aborts with `dist.why.moved` instead of running into an EA rejection; no queue entry | ☐ |
+| 5.11 | Armed | Fire once successfully | **Exactly one** order. Arming is cleared by `dFire` — a second press needs a new tap | ☐ |
+
+### 5c — The ladder floor (the number that decides the stop)
+
+The floor is `max(1, STOPLEVEL+1, spread+1, InpMinStopPips×Pip())` — **not** `InpMinStopPips` alone. `DoEntry` measures `dist` from the entry and rejects `dist <= stoplevel`; the house rule “stop below the money” adds `spread+1`.
+
+| # | Setup | Steps | Expected | Status |
+|---|---|---|---|---|
+| 5.12 | EURUSD, spread **12**, `InpMinStopPips=0` | Read the rungs | Lowest rung **13**, marked `min` — **a 2-point stop does not exist there**, and `InpMinStopPips=0` changes nothing | ☐ |
+| 5.13 | Broker with `STOPLEVEL=30` | Read the rungs | Lowest rung **31** | ☐ |
+| 5.14 | GER40, spread **150** | Read the rungs | Lowest rung **151**, then 300 600 1000 2000 4000 8000 | ☐ |
+| 5.15 | Spread widens **while** a finger rests on the ladder | Hold the finger down through the widening | The ladder is **not** rebuilt under the finger (`!DDRAG && !DHOLD`) — the tap target must not move | ☐ |
+| 5.16 | Fire on the **lowest** rung | Hold and fire | The EA **accepts** it (no `BLOCKED` for distance). If it rejects, the floor formula is wrong — that is the whole point of this row | ☐ |
+| 5.17 | Armed on a rung `< floor+2` | Read the card | Soft (not red) warning `dist.why.tight`, naming the point count and the quote age — **allowed, not blocked** | ☐ |
+
+### 5d — Server-side guards (test with `curl`, not through the page)
+
+The page cannot produce these cases; a second tab, a phone or a replayed request can. `OPEN_MAX_ARM_MS = 15000`, strict `>`, **only for `def.opens`** (buy/sell) — `flat`, `closesym`, `be` keep 120 s because they close.
+
+| # | Setup | Steps | Expected | Status |
+|---|---|---|---|---|
+| 5.18 | Server running | `POST /cmd/send?cmd=buy&sym=EURUSD&a1=1.0800&armedms=20000` | **Rejected**, message names 20 s and the 15 s limit. No queue entry | ☐ |
+| 5.19 | Server running | Same with `armedms=15000` | **Accepted** — the comparison is strict `>`, so exactly 15000 passes | ☐ |
+| 5.20 | Server running | Same with `armedms` **omitted** | Accepted and **not** checked (older UI) — documented limit, not a bug | ☐ |
+| 5.21 | Server running | Send the **same `key`** twice (two tabs / replayed request) | **One** order. The second answer carries `deduped: true` with the **same `id`**; exactly one line in `mamal_cmdq.txt`, one `OPEN` | ☐ |
+| 5.22 | Server running | Same key, but **after 120 s** (`CMD_KEY_TTL_MS`) | A **new** id — two deliberate trades must stay two | ☐ |
+| 5.23 | Server running | `a1=1,2345` (German comma) | **Accepted** as `1.2345` — a single comma is healed | ☐ |
+| 5.24 | Server running | `a1=4.312,50` (thousands dot) | **Rejected** with a plain-text reason — two separators. The old code made `431250` of this | ☐ |
+| 5.25 | Server running | `a1=1e5` | **Rejected**. The old code made `15` of this | ☐ |
+| 5.26 | Server running | `cmd=flat&armedms=200000` | **Accepted** — closing may be old | ☐ |
+| 5.27 | Two terminals, order to a symbol with **no EA instance** | Fire | Server rejects naming the symbols that do have one; nothing lies in the queue until it expires | ☐ |
+
+### 5e — Locks the ladder must honour
+
+| # | Setup | Steps | Expected | Status |
+|---|---|---|---|---|
+| 5.28 | State older than **20 s** | Try to hold | Locked, `dist.lock.stale` with the measured age. **Check this with MT4 actually stopped**, not simulated | ☐ |
+| 5.29 | Relay copy (`MAMAL_FILES_ROOT`) | Open the page, try to hold | Locked, `order.relay`. The most dangerous-looking button on a phone must not be operable where it can never work | ☐ |
+| 5.30 | Day budget exhausted | Try to hold | Locked, `dist.lock.dayBudget` naming the cap | ☐ |
+| 5.31 | Cooldown / day lock / week lock active | Try to hold | Locked with the **same** reason `blockReason()` gives the rest of the page — no second opinion | ☐ |
+| 5.32 | Another command still pending (`CMDBUSY`) | Try to hold | Locked, `dist.lock.busy` | ☐ |
+| 5.33 | Server dead mid-session | Kill the server while the card is armed | Card stays visible, age keeps climbing from `DAGE + elapsed` (not frozen at the last good value), and holding is locked | ☐ |
+
+### 5f — The banner that used to lie, and the risk ceiling
+
+| # | Setup | Steps | Expected | Status |
+|---|---|---|---|---|
+| 5.34 | **AutoTrading OFF** in the terminal | Read the banner | `banner.guardOff`, **red**: “der Schutz ist inaktiv. Neue Trades sind möglich, aber nichts prüft sie”. It must **not** say “no new trades” — that was exactly backwards, and it reassured in the one moment it has to shout | ☐ |
+| 5.35 | AutoTrading OFF | Compare with the EA panel | The panel still shows amber (changing it needs a recompile) — known divergence, documented, **not** a test failure | ☐ |
+| 5.36 | `InpMaxLot=2.0`, tight stop | Read the risk line on the card | Reads as a **ceiling** (`≤ amount`), never a precise figure. With the cap biting the real risk is a fraction — the browser cannot know tick value, tick size or `InpMaxLot`, none of which are in the state JSON | ☐ |
+| 5.37 | `riskEstimate` set by the EA | Read the risk line | Carries the estimate prefix — tick value was unreadable, so the ceiling is additionally wrong by an exchange rate | ☐ |
+
+### 5g — Language (the v0.61 lesson: a half-drawn surface means a dead instance)
+
+| # | Setup | Steps | Expected | Status |
+|---|---|---|---|---|
+| 5.38 | `fa` + RTL | Arm and fire a full gesture | Ladder, rung labels, the armed box and every message in Persian; **numbers, amounts and prices stay left-to-right**; the fill bar grows from the logical start (`inset-inline-start`) | ☐ |
+| 5.39 | `en` | Same | No German literal anywhere in the block (it contains only `t()` calls — verify by eye, `i18ncheck.py` cannot see a missing call) | ☐ |
+| 5.40 | Switch language **while armed** | Change the dropdown mid-arming | Rungs are rebuilt (`LANG` is in the cache key) without losing or silently changing the armed distance | ☐ |
+
+**What this section cannot cover.** Everything after the queue file belongs to the EA and is tested in tests 1–4: whether `DoEntry` sizes the lot correctly, whether R1/R3/R8 bite, whether the stop lands on the right side. The ladder's own promise is narrower and exactly this: **what you held is what was sent, once, or nothing was sent at all.**
 
 ---
 
