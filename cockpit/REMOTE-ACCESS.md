@@ -46,6 +46,42 @@ MAMAL_TLS_KEY=cockpit.your-tailnet.ts.net.key \
 node server.js
 ```
 
+### On a Windows VPS: put it in `.env.local`, not in the start line
+
+**The start line above is Bash and fails in PowerShell** — which is what you have on a Windows
+VPS. That is exactly why `.env.local` exists (v0.72). Write `cockpit/.env.local` instead, and the
+start is `node server.js` everywhere:
+
+```ini
+# cockpit/.env.local  —  gitignored, never committed
+MAMAL_BIND=100.x.y.z
+MAMAL_HOSTS=cockpit.your-tailnet.ts.net
+MAMAL_TLS_CERT=C:\mamal\cockpit.your-tailnet.ts.net.crt
+MAMAL_TLS_KEY=C:\mamal\cockpit.your-tailnet.ts.net.key
+MAMAL_QUIETSTART=1
+```
+
+Only `MAMAL_*` keys are read, and a real environment variable beats the file — so a one-off
+override on the command line still works. The file may also hold `MAMAL_PASS_PLAIN` while you are
+setting things up; it is gitignored for that reason. Delete it again afterwards.
+
+**It must survive a reboot, and that is where this breaks silently.** `MamalCockpit.vbs` starts
+the cockpit *after a login* — so if the machine reboots and nobody logs in, neither MetaTrader nor
+the cockpit runs, and **the protection is off with no warning**. On a VPS that means automatic
+login belongs to the setup, not to the nice-to-haves. Put a *shortcut* to `MamalCockpit.vbs` into
+`shell:startup`, never a copy: a copy has a path baked into one machine, which is how the old
+autostart was lost in the move to the VPS in the first place.
+
+**No public port is opened.** On a tailnet the cockpit listens on the Tailscale address; the
+Windows firewall needs no inbound rule for the internet, and there is no login page for strangers
+to hammer. `tailscale cert <name>` writes a real certificate, so the phone gets HTTPS without a
+warning and without a reverse proxy.
+
+**Check two things, then you are done.** The startup output must name a real host rather than
+`localhost`, and `/state` must answer `"relay": false` — that field is the whole difference between
+a surface that can trade and one that only watches. If it says `true`, you are talking to the
+relay and every command will be refused by design.
+
 ### Alternative: public, behind a reverse proxy
 
 Caddy or nginx terminates TLS with Let's Encrypt and forwards to `127.0.0.1:8730`. The cockpit
