@@ -2107,7 +2107,13 @@ async function tick(){
     const age=j.ageMs==null?9e9:j.ageMs; const cls=age<6000?'live':age<20000?'stale':'off'; const txt=age<6000?'live':age<20000?'delayed':'MT4 stopped?';
     // Show the real server port (j.serverPort); state.port is only the EA input InpCockpitPort.
     const srvPort=j.serverPort!=null?j.serverPort:j.state.port;
-    const mism=j.serverPort!=null&&j.state.port!=null&&Number(j.state.port)!==Number(j.serverPort);
+    // v0.75-fix: auf einem RELAY ist dieser Vergleich sinnlos und meldet einen Fehler, den es
+    //   nicht gibt. Verglichen wird der Port DIESES Servers mit InpCockpitPort des EA - der
+    //   steht aber auf einer ganz anderen Maschine. Auf Railway kommt PORT vom Anbieter (8080),
+    //   der EA sagt 8730, und die Fusszeile warnte bei JEDEM Aufruf bernsteinfarben vor einem
+    //   falsch gesetzten Input. Ein Hinweis, der immer leuchtet, wird nicht mehr gelesen - und
+    //   genau dieser Platz muss frei bleiben fuer den Fall, in dem der Port WIRKLICH falsch ist.
+    const mism=!j.relay&&j.serverPort!=null&&j.state.port!=null&&Number(j.state.port)!==Number(j.serverPort);
     const portTx='localhost:'+esc(srvPort)+(mism
       ? ` <span class="stale" title="The EA panel button opens localhost:${esc(j.state.port)} — nothing is running there. Set InpCockpitPort to ${esc(srvPort)}.">⚠ EA input ${esc(j.state.port)}</span>`
       : '');
