@@ -445,6 +445,15 @@
     border-radius:8px;padding:6px 9px;font:700 12px/1 var(--mono);
     box-shadow:var(--shadow);-webkit-tap-highlight-color:transparent}
   .cnow:hover{background:var(--accent);border-color:var(--accent);color:#fff}
+  /* v0.86: zurueck zur automatischen Preisspanne. Sitzt UEBER der Preisachse -- genau
+     dort, wo die Geste wirkt, die ihn ueberhaupt erst erscheinen laesst. Schmal genug
+     fuer die 58 px der Achse, und mit overflow gegen jede Sprache, die laenger baut. */
+  .cauto{position:absolute;right:5px;bottom:21px;z-index:2;cursor:pointer;
+    max-width:52px;overflow:hidden;white-space:nowrap;
+    border:1px solid var(--line);background:var(--card);color:var(--txt2);
+    border-radius:8px;padding:6px 7px;font:700 9.5px/1 var(--mono);letter-spacing:.04em;
+    box-shadow:var(--shadow);-webkit-tap-highlight-color:transparent}
+  .cauto:hover{background:var(--accent);border-color:var(--accent);color:#fff}
   .cmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
     text-align:center;padding:18px;font-size:12.5px;color:var(--txt3);pointer-events:none}
   .cfoot{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;padding:7px 10px;
@@ -861,6 +870,11 @@
           <button class="cnow" id="cNow" type="button" style="display:none"
                   data-i18n-title="chart.now.title"
                   title="Zur&uuml;ck zur laufenden Kerze">&#8677;</button>
+          <!-- v0.86: nur sichtbar, wenn die Preisskala von Hand gezogen wurde. -->
+          <button class="cauto" id="cAuto" type="button" style="display:none"
+                  data-i18n-title="chart.auto.title"
+                  title="Preisskala wieder automatisch"
+                  data-i18n="chart.auto">AUTO</button>
         </div>
         <div class="cfoot">
           <span id="cOhlc">&mdash;</span>
@@ -1584,7 +1598,9 @@ function paintQuote(st){
 // v0.79: Beim Symbolwechsel sofort neue Kerzen holen statt bis zum naechsten
 //   2,5-s-Takt die eines ANDEREN Symbols stehen zu lassen.
 $('oSym').addEventListener('change',()=>{ paintQuote(LASTSTATE); CH.bars=[]; CH.err='';
-  CH.cross=null; chPaint(); chLoad(true); });
+  // v0.86: eine von Hand gezogene Preisspanne gehoert zum SYMBOL. Auf EURUSD
+  //   weiterzugelten, waere eine Spanne um 4300 auf einem Kurs von 1,09.
+  CH.cross=null; CH.scale=null; CH.view.tR=null; chPaint(); chLoad(true); });
 $('oSL').addEventListener('input',()=>{ paintQuote(LASTSTATE); chPaint(); });
 function placeOrder(isBuy){
   const sy=$('oSym').value, sl=parseNum($('oSL').value);
@@ -2583,7 +2599,7 @@ if(CTFS.indexOf(CH.tf)<0) CH.tf='M15';
     const tf=b.dataset.tf; if(!tf||tf===CH.tf) return;
     CH.tf=tf; try{ localStorage.setItem('mamalTf',tf); }catch(e){}
     box.querySelectorAll('.ctf').forEach(x=>x.classList.toggle('on',x.dataset.tf===tf));
-    clearTimeout(CH.qt); CH.quick=0; CH.view.tR=null;   // v0.84: neuer Takt, neuer Rand
+    clearTimeout(CH.qt); CH.quick=0; CH.view.tR=null; CH.scale=null;   // neuer Takt, neuer Rand
     CH.bars=[]; CH.err=''; CH.cross=null; CH.loading=false; chPaint(); chLoad(true);
   });
 })();
@@ -2668,6 +2684,7 @@ function chPaint(){
   // Der Rueckweg erscheint nur, wenn man ihn braucht -- steht der Chart am lebenden
   //   Rand, waere er ein Knopf ohne Wirkung.
   const nb=$('cNow'); if(nb) nb.style.display=(CH.view.tR==null)?'none':'';
+  const ab=$('cAuto'); if(ab) ab.style.display=CH.scale?'':'none';
   const msg=$('cMsg');
   if(msg){
     let m='';
@@ -2738,6 +2755,10 @@ function chDraw(){
   for(let i=0;i<pos.length;i++){ widen(pos[i].open,3); widen(pos[i].sl,3); widen(pos[i].tp,0.8); }
   if(sl) widen(sl.px,0.5);
   const pad=(hi-lo)*0.06||1; lo-=pad; hi+=pad;
+  // v0.86: von Hand gezogen? Dann gilt das und nicht die Rechnung von oben.
+  if(CH.scale&&isFinite(CH.scale.lo)&&isFinite(CH.scale.hi)&&CH.scale.hi>CH.scale.lo){
+    lo=CH.scale.lo; hi=CH.scale.hi;
+  }
   const span=hi-lo;
   const Y=v=>PT+ih-((v-lo)/span)*ih;
   const dg=(CH.dg!=null?CH.dg:(px?px.dg:2));
@@ -2749,11 +2770,17 @@ function chDraw(){
   const fx=v=>v.toFixed(dg);
   g.textBaseline='middle';
   g.font='600 10px '+MONO;
+  // v0.86: Die RASTERLINIEN jetzt, ihre Zahlen erst ganz zum Schluss. Eine Fahne mit
+  //   einem echten Preis (Kurs, Stop, Ziel) deckte vorher die Rasterzahl nur halb zu --
+  //   im Bild standen dann zwei Preise uebereinander, und beide waren schlecht zu lesen.
+  //   Zum Schluss gezeichnet, laesst sich die Rasterzahl einfach weglassen, wo eine
+  //   Fahne steht: die Fahne ist die wichtigere Zahl.
+  const axLab=[], axHit=[];
   for(let k=0;k<=4;k++){
     const v=lo+span*k/4, y=Math.round(Y(v))+0.5;
     g.strokeStyle=cLn; g.lineWidth=1;
     g.beginPath(); g.moveTo(PL,y); g.lineTo(PL+iw,y); g.stroke();
-    g.fillStyle=cTx; g.textAlign='left'; g.fillText(fx(v),PL+iw+5,y);
+    axLab.push({tx:fx(v),y:y});
   }
 
   const cw=iw/nSl, bw=Math.max(1,Math.min(15,cw*0.7));
@@ -2915,6 +2942,7 @@ function chDraw(){
     const fw=Math.min(PR-2,g.measureText(tx).width+9);
     g.fillStyle=col; g.fillRect(PL+iw+1,y-7.5,fw,15);
     g.fillStyle=solidLab||'#ffffff'; g.fillText(tx,PL+iw+5,y);
+    axHit.push(y);
     if(lab) chip(PL+4,y-11,lab,col,cCd);
   }
 
@@ -2962,6 +2990,14 @@ function chDraw(){
     const fw=Math.min(PR-2,g.measureText(tx).width+9);
     g.fillStyle=cTx; g.fillRect(PL+iw+1,cy-7.5,fw,15);
     g.fillStyle=cCd; g.fillText(tx,PL+iw+5,cy);
+    axHit.push(cy);
+  }
+  // Jetzt die Rasterzahlen -- nur die, die frei stehen.
+  g.font='600 10px '+MONO; g.textAlign='left'; g.textBaseline='middle'; g.fillStyle=cTx;
+  for(let k=0;k<axLab.length;k++){
+    let frei=true;
+    for(let j=0;j<axHit.length;j++) if(Math.abs(axHit[j]-axLab[k].y)<14){ frei=false; break; }
+    if(frei) g.fillText(axLab[k].tx,PL+iw+5,axLab[k].y);
   }
   chOhlc(readBar,readPx,dg,off);
 }
@@ -3024,8 +3060,12 @@ function chTapSL(p){
   //   Absichtlich NICHT eingebaut: Doppeltipp als Rueckweg zum Jetzt. Der erste Tipp
   //   haette dabei schon einen Stop gesetzt -- eine Geste mit stiller Nebenwirkung auf
   //   eine Zahl, mit der gleich eine Order abgesetzt wird. Dafuer gibt es den Knopf.
-  let mode='';                 // '' | 'pan' | 'cross' | 'draw' | 'pinch'
+  let mode='';                 // '' | 'pan' | 'cross' | 'draw' | 'pinch' | 'scale'
   let st=null, pin=null, hold=0;
+
+  // v0.86: Liegt der Punkt auf dem rechten Streifen mit den Preisen? Dort zieht man die
+  //   Skala, wie man es von TradingView kennt -- und NUR dort.
+  function onAxis(p){ const g=CH.geo; return !!(g&&p.x>g.PL+g.iw); }
 
   function at(ev){
     const r=wrap.getBoundingClientRect();
@@ -3042,13 +3082,37 @@ function chTapSL(p){
   }
   // Geschoben wird immer gegen den Stand bei GESTENBEGINN. Gegen den laufenden gerechnet
   //   summierten sich Rundungsfehler, und der Chart driftete unter dem Finger weg.
-  function panBy(dx){
+  function panBy(dx,dy){
     const g0=CH.geo; if(!g0||!(g0.cw>0)||!st) return;
     CH.view.tR=chTimeAt(st.iR-Math.round(dx/g0.cw));
+    // Senkrecht geschoben wird nur, wenn die Skala schon von Hand steht. Solange sie
+    //   automatisch ist, gehoert die Hoehe der Rechnung und nicht dem Finger.
+    if(CH.scale&&st.sc&&g0.ih>0){
+      const d=dy*(st.sc.hi-st.sc.lo)/g0.ih;      // der Preis unter dem Finger bleibt stehen
+      CH.scale={lo:st.sc.lo+d,hi:st.sc.hi+d};
+    }
+    chPaint();
+  }
+  // Ziehen an der Preisachse: nach unten zieht die Spanne auseinander (die Kerzen werden
+  //   flacher), nach oben staucht sie. Die Mitte bleibt stehen, damit der Kurs nicht
+  //   unter der Hand wegwandert. Der Faktor ist gedeckelt, sonst macht ein Ruck aus
+  //   einer Spanne von 20 Punkten eine von 2000.
+  function scaleBy(dy){
+    const s0=st&&st.sc; if(!s0) return;
+    const c=(s0.lo+s0.hi)/2, h=(s0.hi-s0.lo)/2; if(!(h>0)) return;
+    const f=Math.max(0.15,Math.min(8,1+dy/180));
+    CH.scale={lo:c-h*f,hi:c+h*f};
     chPaint();
   }
   function begin(p,touch){
-    st={p:p,iR:(CH.view.tR==null?Math.max(0,CH.bars.length-1):chIdxAt(CH.view.tR))};
+    const g0=CH.geo;
+    st={p:p,axis:onAxis(p),
+        iR:(CH.view.tR==null?Math.max(0,CH.bars.length-1):chIdxAt(CH.view.tR)),
+        // Der Stand bei Gestenbeginn. Beim ersten Griff an die Achse ist das die
+        //   Spanne, die die Automatik gerade gewaehlt hat -- so springt nichts.
+        sc:(CH.scale?{lo:CH.scale.lo,hi:CH.scale.hi}
+                    :(g0?{lo:g0.lo,hi:g0.hi}:null))};
+    if(st.axis&&st.sc){ clearTimeout(hold); mode='scale'; CH.cross=null; chPaint(); return; }
     if(CH.tool!=='cross'){
       const q=chPt(p);
       CH.draw=q?{k:CH.tool,t1:q.t,p1:q.p,t2:null,p2:null}:null;
@@ -3072,9 +3136,10 @@ function chTapSL(p){
       const q=chPt(p); if(q&&CH.draw){ CH.draw.t2=q.t; CH.draw.p2=q.p; }
       CH.cross=p; chPaint(); return;
     }
+    if(mode==='scale'){ scaleBy(dy); return; }
     if(mode==='cross'){ CH.cross=p; chPaint(); return; }
     if(mode===''&&(Math.abs(dx)>7||Math.abs(dy)>7)){ clearTimeout(hold); mode='pan'; }
-    if(mode==='pan'){ CH.cross=null; panBy(dx); }
+    if(mode==='pan'){ CH.cross=null; panBy(dx,dy); }
   }
   function finish(ev){
     clearTimeout(hold);
@@ -3084,11 +3149,22 @@ function chTapSL(p){
       const d=CH.draw; CH.draw=null;
       // Eine Zeichnung entsteht nur aus einem ZIEHEN. Ein blosser Tipp mit aktivem
       //   Werkzeug legt nichts an -- sonst saesse nach jedem Fehltipp ein Punkt im Bild.
-      if(d&&d.t2!=null&&(d.t2!==d.t1||d.p2!==d.p1)){ chDrawings().push(d); chSave(); }
+      if(d&&d.t2!=null&&(d.t2!==d.t1||d.p2!==d.p1)){
+        chDrawings().push(d); chSave();
+        // v0.86: Nach der FERTIGEN Zeichnung zurueck auf Kreuz. Der Zeichenmodus blieb
+        //   sonst stehen, und der naechste Tipp -- der nach aller Gewohnheit den Stop
+        //   setzt -- tat gar nichts. Ein stummer Knopf auf der Seite, von der aus eine
+        //   Order abgeht, ist schlimmer als ein Werkzeug, das man zweimal waehlen muss.
+        //   Misslingt das Ziehen (kein zweiter Punkt), bleibt das Werkzeug stehen.
+        CH.cross=null; chTool('cross'); return;
+      }
       CH.cross=null; chPaint(); return;
     }
     if(m==='cross'){ if(touch) CH.cross=null; chPaint(); return; }
-    if(m==='pan'||m==='pinch'){ chPaint(); return; }
+    if(m==='pan'||m==='pinch'||m==='scale'){ chPaint(); return; }
+    // Ein Tipp AUF die Preisachse setzt keinen Stop. Die Achse ist ein Bedienteil, kein
+    //   Kursfeld -- wer sie nur anfasst, ohne zu ziehen, hat nichts gewaehlt.
+    if(was&&was.axis){ chPaint(); return; }
     if(was){
       chTapSL(was.p);
       // Das Fadenkreuz BLEIBT nach einem Tipp am Finger stehen. Damit liest man die
@@ -3108,8 +3184,14 @@ function chTapSL(p){
   wrap.addEventListener('mouseup',finish);
   wrap.addEventListener('wheel',function(ev){
     ev.preventDefault();
-    const r=wrap.getBoundingClientRect();
-    chZoom(ev.deltaY>0?1.15:1/1.15,ev.clientX-r.left);
+    const p=at(ev);
+    if(onAxis(p)){                       // ueber der Achse: Preisspanne statt Zeitfenster
+      const g0=CH.geo;
+      st={p:p,axis:true,iR:0,
+          sc:(CH.scale?{lo:CH.scale.lo,hi:CH.scale.hi}:(g0?{lo:g0.lo,hi:g0.hi}:null))};
+      scaleBy(ev.deltaY>0?24:-24); st=null; return;
+    }
+    chZoom(ev.deltaY>0?1.15:1/1.15,p.x);
   },{passive:false});
 
   wrap.addEventListener('touchstart',function(ev){
@@ -3140,6 +3222,7 @@ function chTapSL(p){
 
 // Rueckweg an den lebenden Rand.
 (function(){ const b=$('cNow'); if(b) b.addEventListener('click',chNow); })();
+(function(){ const b=$('cAuto'); if(b) b.addEventListener('click',chAuto); })();
 
 window.addEventListener('resize',function(){ clearTimeout(CH.rt); CH.rt=setTimeout(chPaint,120); });
 document.addEventListener('visibilitychange',function(){ if(!document.hidden) chLoad(true); });
@@ -3168,6 +3251,11 @@ const CTFM={M1:1,M5:5,M15:15,M30:30,H1:60,H4:240};
 //     geschoben hat, ist genau die Art stiller Fehler, gegen die dieses Werkzeug gebaut
 //     ist. Senkrecht wird darum nichts verschoben, waagerecht alles.
 CH.view={n:120,tR:null};     // tR === null heisst: am lebenden Rand kleben
+// v0.86: die Preisskala von Hand. null heisst automatisch -- und automatisch bleibt die
+//   Voreinstellung. Wird von Hand gezogen, kann der eigene Stop aus dem Bild laufen;
+//   verloren geht er trotzdem nicht, weil hline() ihn mit Pfeil und Preis an den Rand
+//   heftet. Das ist der Grund, warum diese Freiheit ueberhaupt vertretbar ist.
+CH.scale=null;
 CH.want=240;                 // so viele Kerzen beim EA anfordern
 try{ const z=parseInt(localStorage.getItem('mamalChN')||'',10);
      if(z>=20&&z<=500) CH.view.n=z; }catch(e){}
@@ -3219,6 +3307,7 @@ function chWin(){
 
 // Zurueck an den lebenden Rand.
 function chNow(){ CH.view.tR=null; CH.cross=null; chPaint(); }
+function chAuto(){ CH.scale=null; CH.cross=null; chPaint(); }
 // Zoomen um einen festen Bildpunkt. Der Anker kommt aus dem ZULETZT GEZEICHNETEN Bild
 //   (CH.geo) und nicht aus dem Wunschzustand: waehrend einer Zweifingergeste laeuft beides
 //   auseinander, und mit dem Wunsch gerechnet wanderte der Chart unter den Fingern weg.
