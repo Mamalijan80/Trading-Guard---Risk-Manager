@@ -2542,7 +2542,14 @@ tabMark();   // ... dann Reiter zuordnen
 //   ausgeblendet ist -- genau die Frage, die hier zaehlt. Das ist keine Kosmetik: ohne
 //   diese Pruefung liefe die Abstandsleiter auf einem unsichtbaren Reiter weiter, und der
 //   Chart fragte alle 2,5 s Kerzen ab, die niemand sieht.
-const vis=el=>!!(el&&el.offsetParent!==null);
+// v0.85-fix: NICHT mehr ueber offsetParent. Fuer ein position:fixed-Element ist
+//   offsetParent IMMER null -- und seit v0.83 ist der Chart im Vollbild genau das.
+//   Diese Pruefung hielt ihn darum fuer unsichtbar und schaltete das Zeichnen ab:
+//   im Vollbild stand ein eingefrorenes altes Bild, ueber die volle Hoehe gestreckt,
+//   die Restzeit auf "—", und Schieben und Zoomen aenderten zwar den Zustand, aber
+//   nichts im Bild. getClientRects() kennt diesen Unterschied nicht: leer ist es nur
+//   bei display:none -- und genau das, und nur das, soll hier erkannt werden.
+const vis=el=>!!(el&&el.getClientRects().length>0);
 
 // ==== v0.79: Live-Chart =================================================================
 // Die Kerzen kommen aus /series und damit aus demselben MetaTrader, der auch die Order
@@ -3050,8 +3057,12 @@ function chTapSL(p){
     mode=''; CH.cross=null;
     clearTimeout(hold);
     // Nur am Finger: wer eine Maus hat, zieht zum Schieben und faehrt zum Zielen.
+    //   650 ms und nicht 380: wer den Finger aufsetzt und erst dann zu ziehen beginnt,
+    //   bekam sonst ein Fadenkreuz statt einer Verschiebung -- und weil sich nichts
+    //   bewegte, sah es aus, als sei der Chart tot. Eine halbe Sekunde Ruhe ist eine
+    //   Absicht, zwei Zehntel sind nur eine langsame Hand.
     if(touch) hold=setTimeout(function(){
-      if(mode===''){ mode='cross'; CH.cross=st.p; chPaint(); } },380);
+      if(mode===''){ mode='cross'; CH.cross=st.p; chPaint(); } },650);
     chPaint();
   }
   function moveTo(p){
@@ -3080,9 +3091,10 @@ function chTapSL(p){
     if(m==='pan'||m==='pinch'){ chPaint(); return; }
     if(was){
       chTapSL(was.p);
-      // Sonst schickt der Browser nach dem Tipp noch einen Mausklick hinterher --
-      //   derselbe Tipp wuerde zweimal gelten.
-      if(touch){ if(ev&&ev.cancelable) ev.preventDefault(); CH.cross=null; chPaint(); }
+      // Das Fadenkreuz BLEIBT nach einem Tipp am Finger stehen. Damit liest man die
+      //   Kerze, die man gerade getroffen hat, in der Fusszeile mit -- ohne zweite
+      //   Geste und ohne Modus. Es verschwindet beim naechsten Anfassen von selbst.
+      if(touch){ if(ev&&ev.cancelable) ev.preventDefault(); CH.cross=was.p; chPaint(); }
     }
   }
 
