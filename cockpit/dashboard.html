@@ -464,6 +464,16 @@
   .cfoot .hint{font-family:var(--font);font-weight:500;text-align:right;white-space:nowrap;
     margin-left:auto}
   .cfoot .hint.set{color:var(--accent);font-weight:650}
+  /* v0.87: Der Schalter fuer die Erklaerungstexte, direkt unter dem Chart. Er stand
+     bisher nur im Kopf hinter dem ⋯-Knopf, als eines von acht Sinnbildern -- gesucht
+     und nicht gefunden. Hier steht er in Worten, an der Stelle, wo die Texte stehen,
+     die er abschaltet. Er traegt ausdruecklich NICHT die Klasse .hint: sonst wuerde
+     body.pro ihn selbst verstecken, und der Weg zurueck waere zu. */
+  .cfoot .prolink{margin-left:auto;cursor:pointer;background:none;border:0;padding:0;
+    font:500 11px/1.35 var(--font);color:var(--txt3);text-decoration:underline;
+    text-underline-offset:2px;-webkit-tap-highlight-color:transparent}
+  .cfoot .prolink:hover{color:var(--accent)}
+  body.pro .cfoot .prolink{color:var(--accent)}
   @media (max-width:560px){
     .cwrap{height:240px}
     body.cfull .cwrap{height:auto}
@@ -507,6 +517,10 @@
     font:600 11px/1 var(--font);-webkit-tap-highlight-color:transparent}
   .ctool.on{background:var(--accent);border-color:var(--accent);color:#fff}
   .ctool:disabled{opacity:.4;cursor:default}
+  /* v0.87: Der Papierkorb ist ROT, sobald eine Auswahl steht -- dann loescht er genau
+     die und nicht alles. Rot heisst auf dieser Seite sonst Verlust und Stop; hier ist
+     es dieselbe Aussage: ein Druck, und etwas ist weg. */
+  .ctool.armed{background:var(--red);border-color:var(--red);color:#fff}
   .ctools .sp{flex:1}
   /* ---- Vollbild ------------------------------------------------------------
      Der Chart loest sich aus der Karte und deckt die Seite ab. Die beiden Knoepfe
@@ -880,6 +894,8 @@
           <span id="cOhlc">&mdash;</span>
           <span style="flex:1"></span>
           <span class="hint" id="cHint" data-i18n="chart.hint.tap">Tippen setzt den Stop-Preis</span>
+          <button class="prolink" id="cPro" type="button"
+                  data-i18n="chart.pro.hide">Erkl&auml;rungen aus</button>
         </div>
         <!-- Nur im Vollbild sichtbar. Diese beiden Knoepfe druecken die vorhandenen
              #oBuy / #oSell -- gleiche Rueckfrage, gleiche EA-Pruefung, keine zweite
@@ -1600,7 +1616,7 @@ function paintQuote(st){
 $('oSym').addEventListener('change',()=>{ paintQuote(LASTSTATE); CH.bars=[]; CH.err='';
   // v0.86: eine von Hand gezogene Preisspanne gehoert zum SYMBOL. Auf EURUSD
   //   weiterzugelten, waere eine Spanne um 4300 auf einem Kurs von 1,09.
-  CH.cross=null; CH.scale=null; CH.view.tR=null; chPaint(); chLoad(true); });
+  CH.cross=null; CH.scale=null; CH.sel=[]; CH.view.tR=null; chPaint(); chLoad(true); });
 $('oSL').addEventListener('input',()=>{ paintQuote(LASTSTATE); chPaint(); });
 function placeOrder(isBuy){
   const sy=$('oSym').value, sl=parseNum($('oSL').value);
@@ -2599,7 +2615,7 @@ if(CTFS.indexOf(CH.tf)<0) CH.tf='M15';
     const tf=b.dataset.tf; if(!tf||tf===CH.tf) return;
     CH.tf=tf; try{ localStorage.setItem('mamalTf',tf); }catch(e){}
     box.querySelectorAll('.ctf').forEach(x=>x.classList.toggle('on',x.dataset.tf===tf));
-    clearTimeout(CH.qt); CH.quick=0; CH.view.tR=null; CH.scale=null;   // neuer Takt, neuer Rand
+    clearTimeout(CH.qt); CH.quick=0; CH.view.tR=null; CH.scale=null; CH.sel=[];
     CH.bars=[]; CH.err=''; CH.cross=null; CH.loading=false; chPaint(); chLoad(true);
   });
 })();
@@ -2685,6 +2701,10 @@ function chPaint(){
   //   Rand, waere er ein Knopf ohne Wirkung.
   const nb=$('cNow'); if(nb) nb.style.display=(CH.view.tR==null)?'none':'';
   const ab=$('cAuto'); if(ab) ab.style.display=CH.scale?'':'none';
+  const db=$('cClear');
+  if(db){ const nsel=CH.sel?CH.sel.length:0, k=nsel?'chart.tool.del.title':'chart.tool.clear.title';
+    db.classList.toggle('armed',nsel>0);
+    if(db.getAttribute('data-i18n-title')!==k){ db.setAttribute('data-i18n-title',k); db.title=t(k); } }
   const msg=$('cMsg');
   if(msg){
     let m='';
@@ -2831,9 +2851,11 @@ function chDraw(){
   //   das Wochenende. Jenseits der letzten Kerze rechnet chIdxAt() weiter, damit eine
   //   Marke rechts neben dem Markt liegen kann.
   function tX(ts){ return X(chIdxAt(ts)); }
-  function shape(d,prev){
+  function shape(d,prev,idx){
     const x1=tX(d.t1), x2=tX(d.t2), y1=Y(d.p1), y2=Y(d.p2);
     const cD=V('--txt2')||'#6e6e73';
+    const gew=(idx!=null&&idx>=0&&CH.sel.indexOf(idx)>=0);   // ausgewaehlt?
+    let fibY=null;
     g.save();
     g.globalAlpha=prev?0.75:1;
     if(d.k==='rect'){
@@ -2851,8 +2873,10 @@ function chDraw(){
       const lv=[0,0.236,0.382,0.5,0.618,0.786,1];
       g.font='700 9.5px '+MONO; g.textBaseline='middle'; g.textAlign='left';
       const xa=Math.min(x1,x2);
+      fibY=[];
       for(let i=0;i<lv.length;i++){
         const v=d.p2+(d.p1-d.p2)*lv[i], y=Y(v);
+        fibY.push(y);                      // auch ausserhalb: die Trefferpruefung klemmt selbst
         if(y<PT-1||y>PT+ih+1) continue;
         g.strokeStyle=cAc; g.lineWidth=1; g.globalAlpha=prev?0.5:(lv[i]===0.5||lv[i]===0.618?0.9:0.45);
         g.beginPath(); g.moveTo(xa,Math.round(y)+0.5); g.lineTo(PL+iw,Math.round(y)+0.5); g.stroke();
@@ -2882,11 +2906,28 @@ function chDraw(){
       }
       chip(Math.min(x1,x2)+3,Math.min(y1,y2)-9,tx,col,cCd);
     }
+    // v0.87: Was gezeichnet wurde, merkt sich der Chart in Bildpunkten -- nur so kann
+    //   ein Fingertipp spaeter sagen, WELCHE Zeichnung er getroffen hat. Die Vorschau
+    //   (prev) zaehlt nicht mit: die gibt es erst, wenn der Finger wieder oben ist.
+    if(idx!=null&&idx>=0)
+      CH.shapes.push({i:idx,k:d.k,x1:x1,y1:y1,x2:x2,y2:y2,xr:PL+iw,lv:fibY});
+    if(gew){
+      // Die Auswahl ist ein gestrichelter Rahmen und zwei Griffe an den Endpunkten.
+      //   Bewusst in der Akzentfarbe und nicht in Rot: Rot gehoert auf dieser Seite
+      //   dem Stop und dem Verlust, nicht einer Markierung.
+      g.globalAlpha=1; g.strokeStyle=cAc; g.lineWidth=1.2; g.setLineDash([4,3]);
+      const x0=Math.min(x1,x2)-5, y0=Math.min(y1,y2)-5;
+      g.strokeRect(x0,y0,Math.abs(x2-x1)+10,Math.abs(y2-y1)+10);
+      g.setLineDash([]);
+      g.fillStyle=cAc;
+      g.fillRect(x1-3.5,y1-3.5,7,7); g.fillRect(x2-3.5,y2-3.5,7,7);
+    }
     g.restore();
   }
+  CH.shapes=[];
   const DL=chDrawings();
-  for(let i=0;i<DL.length;i++) shape(DL[i],false);
-  if(CH.draw&&CH.draw.t2!=null) shape(CH.draw,true);
+  for(let i=0;i<DL.length;i++) shape(DL[i],false,i);
+  if(CH.draw&&CH.draw.t2!=null) shape(CH.draw,true,-1);
 
   // Waagerechte Linie mit Fahne auf der Preisachse. Die Beschriftung steht LINKS im Bild
   //   und auf einem FARBIGEN Plaettchen: ohne das stand das Wort "Stop" bei ungluecklichem
@@ -3166,6 +3207,23 @@ function chTapSL(p){
     //   Kursfeld -- wer sie nur anfasst, ohne zu ziehen, hat nichts gewaehlt.
     if(was&&was.axis){ chPaint(); return; }
     if(was){
+      // v0.87: Zuerst die Frage, ob der Tipp eine ZEICHNUNG getroffen hat. Trifft er
+      //   eine, waehlt er sie aus (nochmal getippt: wieder ab) und setzt KEINEN Stop.
+      //   Dass der Tipp gerade nichts gesetzt hat, sagt der Hinweis in Bernstein --
+      //   ein stiller Tipp waere auf dieser Seite das Schlimmste von allem.
+      const hit=chHitAt(was.p);
+      if(hit>=0){
+        const at=CH.sel.indexOf(hit);
+        if(at>=0) CH.sel.splice(at,1); else CH.sel.push(hit);
+        CH.cross=null; chHint(); chPaint();
+        if(touch&&ev&&ev.cancelable) ev.preventDefault();
+        return;
+      }
+      // Steht eine Auswahl, hebt der Tipp daneben sie auf -- und tut sonst nichts.
+      //   Eine Geste, eine Wirkung: nebenbei noch einen Stop zu setzen waere genau
+      //   die stille Nebenwirkung, derentwegen es hier keinen Doppeltipp gibt.
+      if(CH.sel.length){ CH.cross=null; chSelClear();
+        if(touch&&ev&&ev.cancelable) ev.preventDefault(); return; }
       chTapSL(was.p);
       // Das Fadenkreuz BLEIBT nach einem Tipp am Finger stehen. Damit liest man die
       //   Kerze, die man gerade getroffen hat, in der Fusszeile mit -- ohne zweite
@@ -3223,6 +3281,15 @@ function chTapSL(p){
 // Rueckweg an den lebenden Rand.
 (function(){ const b=$('cNow'); if(b) b.addEventListener('click',chNow); })();
 (function(){ const b=$('cAuto'); if(b) b.addEventListener('click',chAuto); })();
+// Entf/Rueckschritt loescht die Auswahl -- aber niemals, waehrend in einem Feld
+//   getippt wird: dort ist Rueckschritt das Loeschen eines Zeichens.
+document.addEventListener('keydown',function(ev){
+  if(ev.key!=='Delete'&&ev.key!=='Backspace') return;
+  if(!CH.sel||!CH.sel.length) return;
+  const a=document.activeElement, tag=a?a.tagName:'';
+  if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||(a&&a.isContentEditable)) return;
+  ev.preventDefault(); chSelDel();
+});
 
 window.addEventListener('resize',function(){ clearTimeout(CH.rt); CH.rt=setTimeout(chPaint,120); });
 document.addEventListener('visibilitychange',function(){ if(!document.hidden) chLoad(true); });
@@ -3406,12 +3473,21 @@ function chMirror(){
     b.classList.toggle('on',on);
     b.setAttribute('aria-pressed',on?'true':'false');
     b.textContent=on?'\ud83c\udf93':'\ud83d\udcac';
+    // v0.87: Derselbe Zustand, zweiter Knopf. Der im Chart traegt Worte statt eines
+    //   Sinnbilds und sagt, was der naechste Druck TUT -- nicht, wie es gerade steht.
+    const c=$('cPro');
+    if(c){ const k=on?'chart.pro.show':'chart.pro.hide';
+      c.setAttribute('data-i18n',k); c.textContent=t(k);
+      c.setAttribute('aria-pressed',on?'true':'false'); }
     try{ localStorage.setItem('mamalPro',on?'1':'0'); }catch(e){}
   }
   let saved=false;
   try{ saved=localStorage.getItem('mamalPro')==='1'; }catch(e){}
   set(saved);
   b.addEventListener('click',function(){
+    set(!document.body.classList.contains('pro')); });
+  const c=$('cPro');
+  if(c) c.addEventListener('click',function(){
     set(!document.body.classList.contains('pro')); });
 })();
 
@@ -3425,6 +3501,10 @@ function chMirror(){
 const CTOOLS=['cross','line','rect','fib','meas'];
 const CDMAX=40;
 CH.tool='cross'; CH.draw=null; CH.dr=null;
+// v0.87: ausgewaehlte Zeichnungen (Index in die Liste des Symbols) und die Lage der
+//   zuletzt GEZEICHNETEN Formen in Bildpunkten. Beides getrennt: die Auswahl ueberlebt
+//   einen Neuzeichnungslauf, die Pixel nicht.
+CH.sel=[]; CH.shapes=[];
 
 function chKey(){ const e=$('oSym'); return e?e.value:''; }
 function chStore(){
@@ -3463,17 +3543,70 @@ function chPt(p){
 // Solange ein Zeichenwerkzeug laeuft, setzt ein Tipp KEINEN Stop. Das muss dastehen und
 //   nicht nur gelten: ein Werkzeug, bei dem derselbe Griff einmal zeichnet und einmal
 //   einen Stop verschiebt, ohne dass man es sieht, waere gefaehrlich.
+// Abstand eines Punktes zu einer Strecke. Die ganze Trefferpruefung besteht daraus:
+//   eine Zeichnung ist eine Handvoll Strecken, und getroffen ist, was nah genug liegt.
+function chSeg(px,py,ax,ay,bx,by){
+  const dx=bx-ax, dy=by-ay, l2=dx*dx+dy*dy;
+  let u=l2>0?((px-ax)*dx+(py-ay)*dy)/l2:0;
+  u=Math.max(0,Math.min(1,u));
+  const qx=ax+u*dx, qy=ay+u*dy;
+  return Math.sqrt((px-qx)*(px-qx)+(py-qy)*(py-qy));
+}
+// Welche Zeichnung liegt unter dem Finger? -1 heisst keine. Die Toleranz ist bewusst
+//   klein (10 px): daneben zu tippen setzt den Stop-Preis, und eine zu grosszuegige
+//   Flaeche haette genau diesen Tipp verschluckt. Zehn Bildpunkte sind der Kompromiss
+//   zwischen einem Finger, der nicht auf das Pixel trifft, und einem Stop-Tipp, der
+//   sich nicht an jeder Fib-Stufe in eine Auswahl verwandeln soll.
+function chHitAt(p){
+  const L=CH.shapes; if(!L||!L.length) return -1;
+  let best=-1, bd=10;
+  for(let j=L.length-1;j>=0;j--){      // von oben nach unten: die obere Form gewinnt
+    const sh=L[j]; let d;
+    if(sh.k==='line'){
+      d=chSeg(p.x,p.y,sh.x1,sh.y1,sh.x2,sh.y2);
+    } else {
+      const x0=Math.min(sh.x1,sh.x2), x9=Math.max(sh.x1,sh.x2),
+            y0=Math.min(sh.y1,sh.y2), y9=Math.max(sh.y1,sh.y2);
+      d=Math.min(chSeg(p.x,p.y,x0,y0,x9,y0), chSeg(p.x,p.y,x0,y9,x9,y9),
+                 chSeg(p.x,p.y,x0,y0,x0,y9), chSeg(p.x,p.y,x9,y0,x9,y9));
+      // Beim Fib zaehlen auch die Stufen dazwischen -- die sind das Werkzeug, der
+      //   Rahmen ist nur der Aufzug dafuer. Sie laufen bis an den rechten Rand.
+      if(sh.k==='fib'&&sh.lv) for(let i=0;i<sh.lv.length;i++)
+        d=Math.min(d,chSeg(p.x,p.y,x0,sh.lv[i],sh.xr,sh.lv[i]));
+      if(sh.k==='meas')
+        d=Math.min(d,chSeg(p.x,p.y,sh.x1,sh.y1,sh.x1,sh.y2),
+                     chSeg(p.x,p.y,sh.x1,sh.y2,sh.x2,sh.y2));
+    }
+    if(d<bd){ bd=d; best=sh.i; }
+  }
+  return best;
+}
+function chSelClear(){ if(CH.sel.length){ CH.sel=[]; chHint(); chPaint(); return true; } return false; }
+// Loescht, was ausgewaehlt ist. Von hinten nach vorn, sonst verschieben sich die
+//   Indizes unter dem eigenen Lauf weg.
+function chSelDel(){
+  if(!CH.sel.length) return false;
+  const a=chDrawings(), ix=CH.sel.slice().sort(function(x,y){return y-x;});
+  for(let i=0;i<ix.length;i++) if(ix[i]>=0&&ix[i]<a.length) a.splice(ix[i],1);
+  CH.sel=[]; chSave(); chHint(); chPaint(); return true;
+}
+
 function chHint(){
   const h=$('cHint'); if(!h||h.classList.contains('set')) return;
-  const on=CH.tool!=='cross';
+  const n=CH.sel?CH.sel.length:0;
+  const on=(n>0)||CH.tool!=='cross';
+  // .tool traegt die Warnfarbe UND haelt den Hinweis in der Profi-Ansicht sichtbar:
+  //   dass ein Tipp gerade keinen Stop setzt, ist kein Erklaerungstext, sondern ein
+  //   Zustand. Genau den darf der Knopf "Erklaerungen aus" nie verstecken.
   h.classList.toggle('tool',on);
-  const want=on?t('chart.tool.hint'):t('chart.hint.tap');
+  const want=(n>0)?t('chart.sel.hint',{n:n})
+                  :(CH.tool!=='cross'?t('chart.tool.hint'):t('chart.hint.tap'));
   if(h.textContent!==want) h.textContent=want;
 }
 
 function chTool(k){
   if(CTOOLS.indexOf(k)<0) k='cross';
-  CH.tool=k; CH.draw=null;
+  CH.tool=k; CH.draw=null; CH.sel=[];
   document.body.classList.toggle('cdraw',k!=='cross');
   const box=$('cTools');
   if(box) box.querySelectorAll('[data-tool]').forEach(function(b){
@@ -3495,8 +3628,13 @@ function chTool(k){
   box.addEventListener('click',function(ev){
     const b=ev.target.closest('button'); if(!b) return;
     if(b.dataset.tool){ chTool(b.dataset.tool); return; }
-    if(b.id==='cUndo'){ const a=chDrawings(); if(a.length){ a.pop(); chSave(); chPaint(); } return; }
+    if(b.id==='cUndo'){ const a=chDrawings();
+      if(a.length){ a.pop(); CH.sel=[]; chSave(); chHint(); chPaint(); } return; }
     if(b.id==='cClear'){
+      // v0.87: Steht eine Auswahl, loescht der Papierkorb GENAU die -- ohne Rueckfrage,
+      //   denn ausgewaehlt hat sie der Finger, Stueck fuer Stueck. Die Rueckfrage
+      //   gehoert zum Loeschen ALLER: da hat niemand einzeln zugestimmt.
+      if(chSelDel()) return;
       const a=chDrawings(); if(!a.length) return;
       // Rueckfrage mit ANZAHL: "Alles loeschen?" ohne Zahl klickt man beim zweiten Mal weg.
       if(!confirm(t('chart.tool.clear.ask',{n:a.length,sym:chKey()}))) return;
