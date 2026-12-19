@@ -235,7 +235,7 @@ extern double InpRiskMaxPct          = 1.00;  // upper limit the selector allows
 #define GV_EFF_REQSL     "RG_EFF_REQSL"      // R7 SL mandatory (once on -> cannot be switched off intraday)
 #define GV_EFF_REQTP     "RG_EFF_REQTP"      // R7 TP-Pflicht
 #define GV_EFF_CORR      "RG_EFF_CORR"       // R17 correlation cap on/off
-#define EA_VER           "0.77"             // ONE version source (log print + cockpit JSON) — increment here
+#define EA_VER           "0.82"             // ONE version source (log print + cockpit JSON) — increment here
 #define PFX              "MMT_"
 #define SLLINE           "MMT_slline"
 #define TPLINE           "MMT_tpline"      // v0.46: optional, draggable TP line (InpTpLine); otherwise auto TP from InpRR
@@ -275,6 +275,7 @@ extern double InpRiskMaxPct          = 1.00;  // upper limit the selector allows
 #define CHARTREQ_IDLE_SEC 300                           // schaut 5 min niemand hin, wird nichts mehr geschrieben
 #define GV_CMD_PREFIX    "RG_CMD_"                      // v0.73: erledigte Befehls-IDs, ueberleben Neustart und Recompile
 #define GV_SYM_PREFIX    "RG_SYM_"                      // v0.73: welche Symbole eine lebende Instanz haben
+#define COCKPIT_QUOTE_MAX 40                            // v0.82: Obergrenze der Kursliste (siehe WriteCockpit)
 #define LOCKSALT         "MMT-ls-7731"                  // HMAC-light salt for the lockstate checksum
 
 double g_initialBalance = 0;
@@ -1411,6 +1412,18 @@ void WriteChartBars()
    FileMove(COCKPIT_BARS_TMP,0,COCKPIT_BARS,FILE_REWRITE);   // atomar ersetzen -> kein halb gelesener Chart
 }
 
+// v0.82: Hat dieses Symbol eine lebende Instanz? Dieselbe Pruefung, die weiter unten die
+//   active-Liste fuellt -- hier gebraucht, damit die Kursliste diese Symbole ZUERST nimmt.
+//   Die 60 Sekunden stehen bewusst an beiden Stellen gleich: eine Instanz, die als aktiv
+//   gemeldet wird, muss auch ihren Kurs mitbekommen, sonst zeigt das Cockpit ein Symbol
+//   ohne Preis an.
+bool HasLiveInstance(string sy)
+{
+   string gn=GV_SYM_PREFIX+sy;
+   if(!GlobalVariableCheck(gn)) return false;
+   return (TimeLocal()-(datetime)GlobalVariableGet(gn)<=60);
+}
+
 void WriteCockpit()
 {
    double eq=AccountEquity(), bal=AccountBalance();
@@ -1485,19 +1498,34 @@ void WriteCockpit()
    // Mindestabstand des Stops. Die LOTGROESSE steht bewusst NICHT dabei: die rechnet CalcLot()
    // hier im EA aus Risiko und Stopabstand, und sie an zwei Stellen zu rechnen hiesse, sie
    // frueher oder spaeter an zwei Stellen verschieden zu rechnen.
+   // v0.82: Die Grenze von vierzig bleibt -- die Datei wird alle zwei Sekunden geschrieben
+   //   und soll klein bleiben. FALSCH war, WEN sie trifft: gezaehlt wurde in der Reihenfolge
+   //   der Marktuebersicht, und auf einem Konto mit vierzig Devisenpaaren fiel damit
+   //   ausgerechnet das Symbol heraus, auf dem gehandelt wird (XAUUSD steht weiter unten).
+   //   Im Cockpit blendete sich daraufhin die ganze Orderkarte aus: ohne Kurs kein Symbol,
+   //   ohne Symbol keine Karte -- die Handelsfunktion war auf diesem Konto nicht vorhanden,
+   //   ohne dass irgendwo etwas davon stand.
+   //   Zwei Durchgaenge: erst das eigene Chartsymbol und jedes Symbol mit einer lebenden
+   //   Instanz, dann die uebrigen bis zur Grenze. Wer handeln kann, ist jetzt immer dabei.
    string qts=""; int nq=0;
    int stot=SymbolsTotal(true);
-   for(int si=0; si<stot && nq<40; si++)
+   for(int pass=0; pass<2; pass++)
    {
-      string sy=SymbolName(si,true);
-      double qb=MarketInfo(sy,MODE_BID), qa=MarketInfo(sy,MODE_ASK);
-      if(qb<=0 || qa<=0) continue;                           // nicht abonniert oder kein Kurs
-      int qdg=(int)MarketInfo(sy,MODE_DIGITS); if(qdg<=0) qdg=5;
-      if(nq>0) qts=qts+",";
-      qts=qts+StringFormat("\"%s\":{\"bid\":%s,\"ask\":%s,\"dg\":%d,\"pt\":%s,\"stp\":%d}",
-               sy, DoubleToString(qb,qdg), DoubleToString(qa,qdg), qdg,
-               DoubleToString(MarketInfo(sy,MODE_POINT),8), (int)MarketInfo(sy,MODE_STOPLEVEL));
-      nq++;
+      for(int si=0; si<stot && nq<COCKPIT_QUOTE_MAX; si++)
+      {
+         string sy=SymbolName(si,true);
+         bool prio=(sy==Symbol() || HasLiveInstance(sy));
+         if(pass==0 && !prio) continue;                      // erster Durchgang: nur die Wichtigen
+         if(pass==1 && prio)  continue;                      // zweiter: die schon geschriebenen auslassen
+         double qb=MarketInfo(sy,MODE_BID), qa=MarketInfo(sy,MODE_ASK);
+         if(qb<=0 || qa<=0) continue;                        // nicht abonniert oder kein Kurs
+         int qdg=(int)MarketInfo(sy,MODE_DIGITS); if(qdg<=0) qdg=5;
+         if(nq>0) qts=qts+",";
+         qts=qts+StringFormat("\"%s\":{\"bid\":%s,\"ask\":%s,\"dg\":%d,\"pt\":%s,\"stp\":%d}",
+                  sy, DoubleToString(qb,qdg), DoubleToString(qa,qdg), qdg,
+                  DoubleToString(MarketInfo(sy,MODE_POINT),8), (int)MarketInfo(sy,MODE_STOPLEVEL));
+         nq++;
+      }
    }
 
    // Symbole mit einer lebenden Instanz (Meldung juenger als 60 s). Nur auf diesen kann ein

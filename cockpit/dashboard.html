@@ -1382,10 +1382,24 @@ function parseNum(x){
 }
 function renderOrder(st){
   const q=(st&&st.quotes)||{}, sel=$('oSym');
-  // Nur Symbole, auf denen wirklich eine EA-Instanz sitzt. Die Marktuebersicht kennt vierzig,
-  // zustaendig sind sechs — ein Befehl auf die uebrigen wuerde von niemandem ausgefuehrt.
-  const act=(st&&Array.isArray(st.active)&&st.active.length)?st.active:null;
-  const syms=Object.keys(q).filter(x=>!act||act.indexOf(x)>=0).sort();
+  // Nur Symbole, auf denen wirklich eine EA-Instanz sitzt: ein Befehl auf die uebrigen
+  // wuerde von niemandem ausgefuehrt. Das war und bleibt richtig.
+  //
+  // v0.82: FALSCH war, welche Liste die Grundmenge ist. Bisher waren es die KURSE,
+  //   gefiltert auf die aktiven. Der EA bricht seine Kursliste aber nach vierzig Symbolen
+  //   der Marktuebersicht ab -- auf einem Konto mit vierzig Devisenpaaren faellt damit
+  //   ausgerechnet XAUUSD heraus, das Symbol, auf dem gehandelt wird. Die Schnittmenge war
+  //   dann LEER, und die Karte blendete sich GANZ aus: kein Symbol, kein Chart, keine
+  //   Leiter, ohne ein Wort dazu. Aus Sicht des Nutzers war die Orderfunktion schlicht
+  //   nicht vorhanden.
+  //   Richtig herum: ACTIVE ist die Liste -- dort sitzen die Instanzen, die ausfuehren
+  //   koennen -- und der Kurs ist nur die Beschriftung. Dieselbe Regel, die /series seit
+  //   v0.78 benutzt; dass Server und Seite verschieden rechneten, war der eigentliche
+  //   Fehler. Ohne active (aeltere EA-Staende) bleiben die Kurse die Grundmenge.
+  const act=(st&&Array.isArray(st.active))?st.active.filter(function(x){return !!x;}):[];
+  const syms=(act.length?act.slice():Object.keys(q));
+  if(st&&st.symbol&&syms.indexOf(st.symbol)<0) syms.push(st.symbol);
+  syms.sort();
   if(!syms.length){ $('orderCard').style.display='none'; return; }
   $('orderCard').style.display='';
   const want=syms.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
@@ -1407,14 +1421,33 @@ function renderOrder(st){
   //   Also ANZEIGEN ja, AUSLOESEN nein: Kurse und Symbolwahl bleiben nutzbar (am Handy ist
   //   genau das der Wert dieser Ansicht), gesperrt wird nur, was eine Order ausloesen wuerde.
   const rl=$('oRelay');
-  ['oBuy','oSell','oSL'].forEach(id=>{ const e=$(id); if(e) e.disabled=ISRELAY; });
+  // v0.82: Kaufen/Verkaufen gehoeren jetzt EINER Stelle -- paintQuote(), weil nur die den
+  //   Kurs kennt. Vorher sperrte paintQuote sie bei fehlendem Kurs und diese Zeile hier
+  //   gab sie zwei Anweisungen spaeter wieder frei: zwei Besitzer desselben Zustands, und
+  //   der letzte gewinnt. Das Stop-Feld bleibt bedienbar, auch ohne Kurs -- die getippte
+  //   Zahl zeichnet ihre Linie im Chart, und das ist ohne Kurs sogar der einzige Weg,
+  //   einen Stop abzulesen.
+  { const e=$('oSL'); if(e) e.disabled=ISRELAY; }
   if(ISRELAY){ rl.style.display=''; rl.textContent=t('order.relay'); $('oWarn').style.display='none'; }
   else rl.style.display='none';
 }
 function paintQuote(st){
   const q=(st&&st.quotes)||{}, sy=$('oSym').value, d=q[sy];
   const box=$('oQuote'), warn=$('oWarn');
-  if(!d){ box.textContent='—'; warn.style.display='none'; return; }
+  // v0.82: Ein Symbol OHNE Kurs ist seit dieser Fassung sichtbar (siehe renderOrder), und
+  //   dann muss dastehen, warum nichts geht. Vorher wurde der Hinweis hier ausgeblendet --
+  //   ein stummes "—" neben zwei bedienbaren Knoepfen. Die Leiter verschwindet in diesem
+  //   Fall ohnehin von selbst (dPaint ohne dFacts), die beiden einfachen Knoepfe nicht:
+  //   die werden hier gesperrt, damit die Oberflaeche nichts anbietet, was sie nicht kann.
+  const lock=(x)=>{ const a=$('oBuy'), b=$('oSell');
+                    if(a) a.disabled=x; if(b) b.disabled=x; };
+  if(!d){
+    box.textContent='—';
+    warn.style.display=''; warn.textContent=t('quote.none',{sym:sy});
+    lock(true);                                   // ohne Kurs kann keine Order geprueft werden
+    return;
+  }
+  lock(ISRELAY);                                  // auf einem Relay lehnt /cmd/send ohnehin ab
   box.innerHTML=esc(t('quote.bid'))+' <b>'+esc(fmtPrice(d.bid,d.dg))+'</b>'
               +'<span>'+esc(t('quote.ask'))+' <b>'+esc(fmtPrice(d.ask,d.dg))+'</b></span>'
               +'<span>'+esc(t('quote.spread'))+' <b>'+esc(((d.ask-d.bid)/(d.pt||1)).toFixed(0))+'</b> '
