@@ -57,7 +57,7 @@ const auth  = require('./auth');
 // Diese Konstante ist ab hier die einzige Quelle. Sie geht in die Startausgabe, in /state
 // und von dort in die Fusszeile. Beim Hochzaehlen NUR hier anfassen — package.json traegt
 // dieselbe Nummer, und cockpit/vercheck.py haelt beide zusammen.
-const SRV_VER = '0.87';
+const SRV_VER = '0.88';
 
 // PORT ohne Praefix ist die Konvention der PaaS-Anbieter (Railway, Heroku, Fly) — sie geben
 // den Port vor. MAMAL_PORT hat Vorrang, damit lokal nichts kippt.
@@ -435,6 +435,30 @@ function sweepCmdQueue(dir) {
   const tmp = qf + '.neu.' + process.pid;
   fs.writeFileSync(tmp, keep.length ? keep.join('\r\n') + '\r\n' : '', 'latin1');
   fs.renameSync(tmp, qf);
+}
+
+// ============================================================================
+// v0.88: Der Plan-Haken. Je Ticket EIN Wort: war dieser Trade nach Plan oder nicht.
+//   Gefragt wird im EINSTIEG und nicht nach dem Schluss -- nach dem Schluss faerbt
+//   das Ergebnis die Erinnerung, und ein Gewinn fuehlt sich fast immer nach Plan an.
+//   Die Haken liegen im Datenordner des Cockpits und NICHT im Journal: das Journal
+//   gehoert dem EA, und was er schreibt, soll niemand sonst anfassen.
+const TAG_FILE = (acct) => path.join(DATA_DIR, 'tags_' + String(acct).replace(/\D/g, '') + '.json');
+const TAG_MAX  = 3000;                       // genug fuer Jahre; danach fallen die aeltesten
+function readTags(acct) {
+  if (!acct) return {};
+  try { const o = JSON.parse(fs.readFileSync(TAG_FILE(acct), 'utf8')); return (o && typeof o === 'object') ? o : {}; }
+  catch (e) { return {}; }                   // keine Datei = noch kein Haken, kein Fehler
+}
+function writeTags(acct, o) {
+  const k = Object.keys(o);
+  if (k.length > TAG_MAX) {                  // aelteste zuerst weg, gemessen am Zeitpunkt
+    k.sort((a, b) => (o[a].t || 0) - (o[b].t || 0));
+    for (let i = 0; i < k.length - TAG_MAX; i++) delete o[k[i]];
+  }
+  const f = TAG_FILE(acct), tmp = f + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(o));
+  fs.renameSync(tmp, f);                     // erst schreiben, dann umbenennen: nie halb gelesen
 }
 
 const HIDDEN_FILE = () => path.join(DATA_DIR, 'hidden-accounts.json');
@@ -1675,6 +1699,29 @@ function handler(req, res) {
   // screenshots and an automatically formulated summary.
   if (p === '/trade') return sendJson(res, tradeDossier((u.searchParams.get('ticket') || '').replace(/\D/g, ''), acct));
   if (p === '/trades') return sendJson(res, tradeList(acct));
+
+    // v0.88: Plan-Haken lesen und setzen. Bewusst KEIN Weg ueber den Befehlskanal:
+    //   das hier ist eine Notiz des Nutzers ueber sich selbst und keine Anweisung an
+    //   den EA. Der Kanal, der Geld bewegt, bleibt auf seine acht Befehle beschraenkt.
+    // Ohne ?acct gilt dasselbe wie bei /state: das Konto, das gerade LIEFERT. Sonst
+    //   haetten Haken und Positionen verschiedene Besitzer, sobald die Oberflaeche die
+    //   Kontonummer noch nicht kennt -- und das faellt erst Wochen spaeter auf.
+    const tacct = acct || String(((readState(acct) || {}).account) || '');
+    if (p === '/tags') return sendJson(res, { ok: true, acct: tacct, tags: readTags(tacct) });
+    if (p === '/tag') {
+      if (req.method !== 'POST') { res.writeHead(405); return res.end('POST only'); }
+      if (!tacct) return sendJson(res, { ok: false, error: 'kein Konto' });
+      const tk = (u.searchParams.get('ticket') || '').replace(/\D/g, '').slice(0, 18);
+      const v  = (u.searchParams.get('v') || '').replace(/[^a-z]/g, '');
+      if (!tk) return sendJson(res, { ok: false, error: 'ticket erforderlich' });
+      if (v !== 'plan' && v !== 'off' && v !== 'skip' && v !== 'clear')
+        return sendJson(res, { ok: false, error: 'v muss plan, off, skip oder clear sein' });
+      const o = readTags(tacct);
+      if (v === 'clear') delete o[tk]; else o[tk] = { v: v, t: Date.now() };
+      try { writeTags(tacct, o); }
+      catch (e) { return sendJson(res, { ok: false, error: 'nicht speicherbar: ' + e.message }); }
+      return sendJson(res, { ok: true, ticket: tk, v: v });
+    }
   if (p === '/trade.html') return sendFile(res, 'trade.html');
   // v0.53: Uebersetzungstabelle (de/en/fa). v0.73: dazu i18napply.js, das t()
   //   fuer die Nebenseiten mitbringt -- die luden die Tabelle vorher gar nicht

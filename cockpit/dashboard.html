@@ -103,6 +103,26 @@
     .hmore #langSel{flex:1.3 1 24%;min-width:70px;font-size:14px;text-align:left}
   }
 
+  /* v0.88: Die Plan-Frage. Sie steht oben, sie unterbricht nichts und sie sperrt
+     nichts -- wer sie wegtippt, handelt weiter. Ein Risikowerkzeug darf fragen; ein
+     Werkzeug, das die Antwort erzwingt, wird weggeklickt statt beantwortet. */
+  .plancard{margin:14px 0 0;padding:13px 16px;border-radius:12px;background:var(--card);
+    border:1px solid var(--line);box-shadow:var(--shadow)}
+  .plancard .ptitle{font-weight:700;font-size:14.5px;margin-bottom:2px}
+  .plancard .psub{font:600 11.5px/1.4 var(--mono);color:var(--txt3);margin-bottom:9px}
+  .plancard .pwhy{font-size:12px;color:var(--txt3);margin:-4px 0 9px;line-height:1.45}
+  .plancard .prow{display:flex;gap:8px;flex-wrap:wrap}
+  .plancard .pb{flex:1 1 44%;min-width:120px;cursor:pointer;border-radius:10px;
+    padding:12px 10px;font:700 14px/1 var(--font);border:1px solid var(--line);
+    background:var(--card2);color:var(--txt);-webkit-tap-highlight-color:transparent}
+  .plancard .pb.yes{background:var(--green);border-color:var(--green);color:#fff}
+  .plancard .pb.no{background:var(--card2);border-color:var(--red);color:var(--red)}
+  .plancard .pskip{flex:0 0 auto;min-width:0;padding:12px 11px;font-weight:600;
+    color:var(--txt3);background:none;border:0;cursor:pointer;font-size:12px}
+  /* Der Haken an der offenen Position: ein Wort, keine Farbe im Vordergrund. */
+  .pcard .ptag{font:600 10.5px/1 var(--mono);letter-spacing:.02em;padding:3px 6px;
+    border-radius:6px;background:var(--card2);color:var(--txt3);border:1px solid var(--line)}
+  .pcard .ptag.off{color:var(--red);border-color:var(--red)}
   .banner{margin:14px 0 0;padding:13px 18px;border-radius:12px;font-weight:600;box-shadow:var(--shadow)}
   .banner.red{background:var(--red-bg);border:1px solid rgba(215,0,21,.18);color:var(--red)}
   .banner.amber{background:var(--amber-bg);border:1px solid rgba(154,91,0,.18);color:var(--amber)}
@@ -837,6 +857,19 @@
 
   <div id="content" style="display:none">
 
+    <!-- v0.88: Der Plan-Haken. Steht VOR der ersten Ueberschrift und bleibt damit
+         beim Umsortieren oben; tabMark() ordnet ihn dem Handelsreiter zu. -->
+    <div class="plancard" id="planCard" style="display:none">
+      <div class="ptitle" id="planTitle" data-i18n="plan.ask">Diesen Trade nach Plan gesetzt?</div>
+      <div class="psub" id="planSub">&mdash;</div>
+      <div class="pwhy onote" data-i18n="plan.why">Gefragt wird jetzt und nicht nach dem Schlie&szlig;en: im Einstieg wei&szlig;t du es noch, bevor das Ergebnis die Erinnerung f&auml;rbt.</div>
+      <div class="prow">
+        <button class="pb yes" id="planYes" type="button" data-i18n="plan.yes">Nach Plan</button>
+        <button class="pb no"  id="planNo"  type="button" data-i18n="plan.no">Nicht nach Plan</button>
+        <button class="pskip"  id="planSkip" type="button" data-i18n="plan.skip">sp&auml;ter</button>
+      </div>
+    </div>
+
     <h2 data-i18n="h2.buffer">Sicherheits-Puffer · live</h2>
     <div class="card" style="padding:18px">
       <div class="gauges" id="gauges"></div>
@@ -1502,6 +1535,7 @@ function renderPositions(st){
     const long=Number(o.typ)===0, pl=Number(o.pl)||0;
     return '<div class="pcard '+(long?'long':'short')+'">'
       +'<div class="ptop"><span class="psym">'+esc(o.sym)+'</span>'
+      +planMark(o.t)
       +'<span class="pdir">'+(long?'Long':'Short')+' · '+esc(Number(o.lots).toFixed(2))+'</span></div>'
       +'<div class="ppl '+(pl>=0?'up':'dn')+'">'+esc(fmtMoney(pl,ccy))+'</div>'
       +'<div class="pmeta">'
@@ -1784,6 +1818,89 @@ setInterval(paintLock,1000);   // smooth clock between the polls
 
 // ==== v0.39: Puffer-Tacho ====
 let LASTSTATE=null, LASTA=null, CCY='EUR';
+
+// ==== v0.88: Der Plan-Haken ============================================================
+// Eine Frage, zwei Knoepfe, gestellt im EINSTIEG. Nicht nach dem Schliessen: dort faerbt
+//   das Ergebnis die Antwort, und ein Gewinn fuehlt sich fast immer nach Plan an. Was
+//   hier entsteht, ist die einzige Spalte im Journal, die MetaTrader nicht fuehren kann --
+//   nicht ob der Trade Geld brachte, sondern ob es der Trade war, den du machen wolltest.
+// Grundsatz: die Karte sperrt NICHTS und unterbricht nichts. "spaeter" laesst sie fuer
+//   diese Sitzung verschwinden; der Haken kann jederzeit nachgetragen werden.
+let PTAGS={}, PSKIP={}, PTAGSFOR=null;
+const PSKIP_MS=30*60*1000;   // "spaeter" heisst eine halbe Stunde, nicht "nie mehr"
+try{ PSKIP=JSON.parse(localStorage.getItem('mamalPlanSkip')||'{}')||{}; }catch(e){ PSKIP={}; }
+async function planLoad(){
+  const mine=ACCT||'';
+  PTAGSFOR=mine;
+  try{ const j=await (await fetch('/tags'+AQ())).json();
+       // Hat sich das Konto waehrend der Abfrage geaendert, gehoert die Antwort einem
+       //   anderen Konto -- und fremde Haken an eigenen Tickets waeren schlimmer als keine.
+       if(j&&j.ok&&j.tags&&PTAGSFOR===mine){ PTAGS=j.tags; renderPositions(LASTSTATE); }
+  }catch(e){}
+}
+function planMark(tk){
+  const e=PTAGS[String(tk)]; if(!e) return '';
+  if(e.v==='plan') return '<span class="ptag">'+esc(t('plan.mark.plan'))+'</span>';
+  if(e.v==='off')  return '<span class="ptag off">'+esc(t('plan.mark.off'))+'</span>';
+  return '';
+}
+// Welcher Trade ist offen und traegt noch kein Wort? Der juengste gewinnt: nach zwei
+//   Einstiegen kurz hintereinander ist der letzte der, an den man sich erinnert.
+function planOpen(st){
+  const pos=(st&&Array.isArray(st.pos))?st.pos:[];
+  let best=null;
+  for(let i=0;i<pos.length;i++){
+    const tk=String(pos[i].t||''); if(!tk) continue;
+    if(PTAGS[tk]) continue;
+    // "spaeter" laeuft ab. Im Browser gespeichert und nicht auf dem Server: ein
+    //   Aufschub ist eine Sache dieses Geraets, kein Befund ueber den Trade.
+    if(PSKIP[tk]&&Date.now()<Number(PSKIP[tk])) continue;
+    if(!best||Number(tk)>Number(best.t)) best=pos[i];
+  }
+  return best;
+}
+function planAsk(st){
+  const box=$('planCard'); if(!box) return;
+  // Beim ersten Zustand steht die Kontonummer fest -- erst dann sind die Haken abrufbar.
+  if(PTAGSFOR!==(ACCT||'')) planLoad();
+  const o=planOpen(st);
+  if(!o){ box.style.display='none'; box.dataset.tk=''; return; }
+  const tk=String(o.t);
+  if(box.dataset.tk!==tk){
+    box.dataset.tk=tk;
+    const q=(st&&st.quotes)||{}, dg=(q[o.sym]&&q[o.sym].dg)||2;
+    const dir=(Number(o.typ)===0)?t('order.dir.buy'):t('order.dir.sell');
+    $('planSub').textContent=o.sym+' · '+dir+' · '+Number(o.lots).toFixed(2)
+      +' · '+t('plan.sub.entry')+' '+fmtPrice(o.open,dg)+' · #'+tk;
+  }
+  box.style.display='';
+}
+async function planSet(v){
+  const box=$('planCard'), tk=box?box.dataset.tk:''; if(!tk) return;
+  if(v==='skip'){                      // aufgeschoben, nicht beantwortet
+    PSKIP[tk]=Date.now()+PSKIP_MS;
+    // Alte Aufschuebe wegraeumen, sonst waechst der Eintrag mit jedem Trade des Jahres.
+    for(const k in PSKIP) if(Number(PSKIP[k])<Date.now()-PSKIP_MS) delete PSKIP[k];
+    try{ localStorage.setItem('mamalPlanSkip',JSON.stringify(PSKIP)); }catch(e){}
+    box.style.display='none'; box.dataset.tk=''; return;
+  }
+  // Sofort im Bild, bevor der Server antwortet: die Karte darf nicht haengen bleiben,
+  //   waehrend jemand schon weitertippt. Scheitert das Schreiben, kommt sie zurueck.
+  PTAGS[tk]={v:v,t:Date.now()};
+  box.style.display='none'; box.dataset.tk='';
+  renderPositions(LASTSTATE);
+  try{
+    const j=await (await fetch('/tag'+AQ('ticket='+encodeURIComponent(tk)+'&v='+v),
+      {method:'POST'})).json();
+    if(!j||!j.ok){ delete PTAGS[tk]; renderPositions(LASTSTATE); planAsk(LASTSTATE); }
+  }catch(e){ delete PTAGS[tk]; renderPositions(LASTSTATE); planAsk(LASTSTATE); }
+}
+(function(){
+  const y=$('planYes'), n=$('planNo'), sk=$('planSkip');
+  if(y)  y.addEventListener('click',function(){ planSet('plan'); });
+  if(n)  n.addEventListener('click',function(){ planSet('off'); });
+  if(sk) sk.addEventListener('click',function(){ planSet('skip'); });
+})();
 // v0.73-fix: Sitzt diese Seite auf einem Relay? Dann kann KEIN Befehl ausgefuehrt werden.
 let ISRELAY=false;
 
@@ -3679,7 +3796,7 @@ async function tick(){
     LASTSTATE=j.state; ISRELAY=!!j.relay; DAGE=(j.ageMs==null?9e9:Number(j.ageMs)); DAT=Date.now();
     renderState(j.state,j.ageMs);
     renderGauges(j.state); renderChallenge(j.state); checkTransitions(j.state);
-    renderPositions(j.state); renderOrder(j.state);   // v0.73
+    renderPositions(j.state); renderOrder(j.state); planAsk(j.state);   // v0.73
     LOCK=buildLock(j.state); paintLock();   // v0.46: Sperr-Monitor mit jedem Poll neu synchronisieren
     const age=j.ageMs==null?9e9:j.ageMs; const cls=age<6000?'live':age<20000?'stale':'off'; const txt=age<6000?'live':age<20000?'delayed':'MT4 stopped?';
     // Show the real server port (j.serverPort); state.port is only the EA input InpCockpitPort.
