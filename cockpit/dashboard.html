@@ -129,7 +129,7 @@
   .months{display:flex;flex-wrap:wrap;gap:18px}
   /* overflow:hidden ist hier Fangnetz, nicht Fix: laeuft je ein Inhalt doch einmal ueber,
      wird er abgeschnitten statt sichtbar in den Nachbarmonat zu ragen. */
-  .month{flex:1;min-width:300px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px;overflow:hidden}
+  .month{flex:1;min-width:min(300px,100%);background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px;overflow:hidden}
   .month h3{margin:0 0 10px;font-size:15px;font-weight:700}
   /* minmax(0,1fr) statt 1fr: 1fr bedeutet minmax(AUTO,1fr), und auto laesst eine Spalte
      nicht unter die Breite ihres Inhalts schrumpfen. Eine Zelle mit Betrag + zwei Zaehlern
@@ -170,7 +170,10 @@
   .cell.wknd{opacity:.72}
 
   /* Live-Status */
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+  /* min(...,100%) statt 310px: eine Spalte, die 310 px FORDERT, sprengt einen 272 px
+     breiten Inhaltsbereich (gemessen bei 320 px Fensterbreite). Gilt fuer jedes
+     auto-fill-Raster auf dieser Seite -- darum ueberall dieselbe Kur. */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(310px,100%),1fr));gap:14px}
   .rc{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:15px 17px}
   .rc .top{display:flex;align-items:baseline;gap:9px;margin-bottom:3px}
   .rid{font:700 11px/1 var(--mono);color:var(--accent);background:var(--accent-bg);
@@ -340,7 +343,7 @@
   .lockmon.crit .lm-bar i{background:var(--crit)}
 
   /* ==== v0.39: Puffer-Tacho ==== */
-  .gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+  .gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:16px}
   .gg .glab{font-size:11px;letter-spacing:.08em;color:var(--txt3);text-transform:uppercase}
   .gg .gval{font:700 26px/1.2 var(--mono);margin:4px 0 2px}
   .gg .gsub{font-size:12.5px;color:var(--txt2)}
@@ -357,7 +360,7 @@
   .phead{display:flex;align-items:baseline;gap:12px;margin:12px 2px 10px;flex-wrap:wrap}
   .psum{font:600 13px/1 inherit;color:var(--txt2)}
   .psum b{font-variant-numeric:tabular-nums}
-  .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(285px,1fr));gap:12px}
+  .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(285px,100%),1fr));gap:12px}
   .pcard{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
     box-shadow:var(--shadow);padding:14px 16px;border-left:3px solid var(--line);
     display:flex;flex-direction:column;gap:10px}
@@ -453,6 +456,57 @@
      Niederlagen gemacht hat. */
   html[dir="rtl"] .ctfs{direction:ltr}
   html[dir="rtl"] .cfoot{direction:ltr}
+
+  /* ==== v0.81: was am Telefon seitlich aus dem Rahmen lief =====================
+     Gemessen bei 390 px: die Journal-Tabelle war 525 px breit in einer 342 px
+     schmalen Karte, und .jwrap{overflow:hidden} schnitt den Rest einfach ab --
+     die Spalte "Grund" war unerreichbar UND blies im Verborgenen die Zeilenhoehe
+     auf, weil ihr Text dort umbrach, wo ihn niemand sah. Die Edge-Zeile war
+     444 px breit und schob die GANZE Seite auf 487 px, also seitlich scrollbar.
+     Drei Stellen, drei Ursachen -- gefunden, indem jedes sichtbare Element auf
+     scrollWidth gegen clientWidth geprueft wurde, nicht durch Hinsehen. */
+  @media (max-width:620px){
+    /* Journal: am Telefon ist jede Zeile ein BLOCK, keine Tabellenzeile. Fuenf
+       Spalten mit einer Freitextspalte passen auf 342 px nicht, und seitliches
+       Scrollen in einer Liste, die man ueberfliegen will, ist keine Loesung. */
+    .jwrap thead{display:none}
+    .jwrap table,.jwrap tbody{display:block;width:100%}
+    .jwrap tr{display:grid;grid-template-columns:auto auto 1fr auto;gap:4px 9px;
+      align-items:center;padding:11px 13px;border-bottom:1px solid var(--line2)}
+    .jwrap tr:last-child{border-bottom:0}
+    .jwrap td{display:block;border:0;padding:0;font-size:12px;min-width:0}
+    .jwrap td:nth-child(4){text-align:right}
+    /* Der Grund bekommt die ganze Breite und darf endlich umbrechen. */
+    .jwrap td:nth-child(5){grid-column:1/-1;white-space:normal;font-family:var(--font);
+      font-size:11.5px;line-height:1.45;margin-top:1px}
+    .jwrap td:nth-child(5):empty{display:none}
+    .jwrap td[colspan]{grid-column:1/-1;text-align:center}
+
+    /* Edge: Symbol und Gesamt in Reihe eins, die drei Tagesfenster darunter.
+       Die Kopfzeile nimmt dieselbe Geometrie an, damit NACHT/VORMITTAG/
+       NACHMITTAG genau ueber den Zellen stehen, die sie benennen. */
+    .erow{grid-template-columns:repeat(3,1fr);gap:5px 6px}
+    .erow>*{min-width:0}
+    .erow>*:nth-child(1){grid-column:1/3;grid-row:1}
+    .erow>*:nth-child(5){grid-column:3/4;grid-row:1;text-align:right}
+    .erow>*:nth-child(2){grid-column:1;grid-row:2}
+    .erow>*:nth-child(3){grid-column:2;grid-row:2}
+    .erow>*:nth-child(4){grid-column:3;grid-row:2}
+    .ehead{margin-bottom:2px}
+    .ecell{padding:8px 4px}
+    .ecell .n{font-size:12px}.ecell .c{font-size:9.5px}
+
+    /* Stundenstreifen: 24 Spalten koennen nur schrumpfen, wenn man ihnen das
+       erlaubt -- Rasterzellen haben von Haus aus min-width:auto. */
+    .hourstrip{gap:2px}
+    .hourstrip .hc{min-width:0}
+    .hourstrip .hc .hh{font-size:8px}
+
+    /* Schwaechen: Name ueber die ganze Breite, Balken und Zahl darunter. Die feste
+       210-px-Spalte liess auf 320 px nichts mehr fuer den Balken uebrig. */
+    .wrow{grid-template-columns:1fr auto;gap:6px 10px;margin:14px 0}
+    .wrow>*:nth-child(1){grid-column:1/-1}
+  }
   .onote{margin-top:11px;font-size:12px;color:var(--txt3);line-height:1.5}
   .owarn{margin-top:11px;font-size:12.5px;color:var(--crit);line-height:1.45;font-weight:600}
   /* v0.73-fix: Der Relay-Hinweis lief vorher ueber .owarn und stand damit in Alarmrot
@@ -566,7 +620,7 @@
     .dread i{font-size:13.5px} .dread b{max-width:none}
   }
   /* ==== v0.39: Multi-Konto-Grid ==== */
-  .agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:12px}
+  .agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:12px;margin-top:12px}
   .acard{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);
     padding:13px 15px;cursor:pointer;border-top:3px solid var(--line)}
   .acard:hover{border-color:var(--accent)}
@@ -578,7 +632,7 @@
     box-shadow:var(--shadow);animation:tiltpulse 1.2s ease-in-out infinite}
   @keyframes tiltpulse{50%{opacity:.65}}
   /* ==== v0.39: Statistik + Trend ==== */
-  .statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;padding:6px 0}
+  .statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:0;padding:6px 0}
   .stat{padding:12px 18px;border-right:1px solid var(--line2)}
   .stat:last-child{border-right:0}
   .stat .l{font-size:11px;letter-spacing:.08em;color:var(--txt3);text-transform:uppercase}
@@ -1176,6 +1230,18 @@ function badgeFor(ev){ const e=(ev||'').toUpperCase();
   if(e==='CLOSE_MAN')return 'bd-man';   // v0.44: manueller/fremder Trade
   if(e==='OPEN')return 'bd-open'; if(e==='CLOSE')return 'bd-close'; if(e==='BLOCKED')return 'bd-block';
   if(e.indexOf('PROTECT')>=0)return 'bd-prot'; if(['TEST','INFO','PROFILE'].includes(e))return 'bd-test'; return 'bd-lock'; }
+// v0.81: Der Grund wurde hart bei 70 Zeichen abgeschnitten. In der schmalen
+//   Tabellenspalte war das ein Kompromiss; seit der Grund am Telefon eine eigene Zeile
+//   bekommt, ist es nur noch Verlust -- und der Schnitt lag mitten im Wort, ausgerechnet
+//   vor dem Teil, der die Aussage traegt ("Spread und Slippage bleiben dei"|"n Verlust").
+//   Jetzt laenger, an der Wortgrenze, und der Schnitt ist am Auslassungszeichen zu sehen.
+//   Der volle Text haengt als title an der Zelle, damit nichts verlorengeht.
+function cutWords(x,n){
+  const str=String(x==null?'':x);
+  if(str.length<=n) return str;
+  const c=str.slice(0,n), i=c.lastIndexOf(' ');
+  return (i>n*0.6?c.slice(0,i):c).replace(/[\s,;.:\u2013-]+$/,'')+'\u2026';
+}
 function renderJournal(rows){
   const tb=$('journal');
   const keep=(rows||[]).filter(r=>['OPEN','CLOSE','CLOSE_MAN','BLOCKED'].includes((r.event||'').toUpperCase())
@@ -1191,7 +1257,9 @@ function renderJournal(rows){
     const tk=(r.ticket||'').replace(/\D/g,'');   // v0.62: row with ticket -> straight to the trade record
     const clk=tk?` style="cursor:pointer" title="Trade-Akte oeffnen" onclick="window.open('/trade.html'+AQ('ticket=${tk}'),'_blank')"`:'';
     return `<tr${isMan?' style="background:var(--amber-bg)"':''}${clk}><td>${esc(time)}</td><td><span class="badge ${badgeFor(r.event)}">${lbl}</span></td>
-      <td>${esc(sym)}</td><td>${nt}</td><td style="white-space:normal;color:var(--txt2)">${esc((r.tag||'').slice(0,70))}</td></tr>`;
+      <td>${esc(sym)}</td><td>${nt}</td><td style="white-space:normal;color:var(--txt2)"${
+        (r.tag||'').length>200?` title="${esc(r.tag)}"`:''
+      }>${esc(cutWords(r.tag,200))}</td></tr>`;
   }).join('');
 }
 
