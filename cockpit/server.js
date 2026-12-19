@@ -57,7 +57,7 @@ const auth  = require('./auth');
 // Diese Konstante ist ab hier die einzige Quelle. Sie geht in die Startausgabe, in /state
 // und von dort in die Fusszeile. Beim Hochzaehlen NUR hier anfassen — package.json traegt
 // dieselbe Nummer, und cockpit/vercheck.py haelt beide zusammen.
-const SRV_VER = '0.77';
+const SRV_VER = '0.78';
 
 // PORT ohne Praefix ist die Konvention der PaaS-Anbieter (Railway, Heroku, Fly) — sie geben
 // den Port vor. MAMAL_PORT hat Vorrang, damit lokal nichts kippt.
@@ -1396,7 +1396,17 @@ function handler(req, res) {
   //   laeuft — das ist in aller Regel genau das, was gehandelt werden soll.
   if (p === '/series') {
     const st   = readState(acct);
-    const syms = (st && st.quotes) ? Object.keys(st.quotes) : [];
+    const qsy  = (st && st.quotes) ? Object.keys(st.quotes) : [];
+    // v0.78-fix: Die Kursliste des EA bricht bei VIERZIG Symbolen der Marktuebersicht ab
+    //   (SymbolsTotal-Schleife mit nq<40). Steht das gehandelte Symbol weiter hinten, fehlt
+    //   ausgerechnet es — gemeldet wurde "unbekanntes Symbol XAUUSD", waehrend derselbe
+    //   Zustand "symbol":"XAUUSD" sagte. Der Chart braucht die Kursliste aber gar nicht:
+    //   WriteChartBars() liest iClose() direkt, fuer jedes Symbol. Also zaehlen hier auch
+    //   das Chartsymbol und alle Symbole mit lebender Instanz als bekannt.
+    const act  = (st && Array.isArray(st.active)) ? st.active : [];
+    const syms = [];
+    for (const x of qsy.concat(act, (st && st.symbol) ? [st.symbol] : []))
+      if (x && syms.indexOf(x) < 0) syms.push(x);
     const sym  = safeSym(u.searchParams.get('sym') || (st && st.symbol) || syms[0] || '');
     const tf   = String(u.searchParams.get('tf') || 'M5').toUpperCase();
     if (!sym) return sendJson(res, { ok: false, error: 'kein Symbol — liefert der EA gerade Kurse?' });
