@@ -1331,7 +1331,14 @@ function handlePasswort(req, res) {
 function sendFile(res, name) {
   fs.readFile(path.join(__dirname, name), (err, buf) => {
     if (err) { res.writeHead(404); return res.end(name + ' nicht gefunden'); }
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    // v0.83: no-store wie bei i18n.js. Die Seite wird hier bei JEDEM Aufruf frisch
+    //   von der Platte gelesen, der Browser hielt aber seine eigene alte Fassung --
+    //   nach einem Update sah man am Telefon die vorige Oberflaeche und hielt das
+    //   Update fuer fehlgeschlagen. Am Rechner half Strg+F5, auf dem iPhone gibt es
+    //   das nicht. Ein Werkzeug, dessen Stand man nicht erzwingen kann, ist in
+    //   genau dem Moment unbrauchbar, in dem eine Korrektur eilt.
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8',
+                         'Cache-Control': 'no-store' });
     res.end(buf);
   });
 }
