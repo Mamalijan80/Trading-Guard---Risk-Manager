@@ -235,7 +235,7 @@ extern double InpRiskMaxPct          = 1.00;  // upper limit the selector allows
 #define GV_EFF_REQSL     "RG_EFF_REQSL"      // R7 SL mandatory (once on -> cannot be switched off intraday)
 #define GV_EFF_REQTP     "RG_EFF_REQTP"      // R7 TP-Pflicht
 #define GV_EFF_CORR      "RG_EFF_CORR"       // R17 correlation cap on/off
-#define EA_VER           "0.82"             // ONE version source (log print + cockpit JSON) — increment here
+#define EA_VER           "0.89"             // ONE version source (log print + cockpit JSON) — increment here
 #define PFX              "MMT_"
 #define SLLINE           "MMT_slline"
 #define TPLINE           "MMT_tpline"      // v0.46: optional, draggable TP line (InpTpLine); otherwise auto TP from InpRR
@@ -276,6 +276,20 @@ extern double InpRiskMaxPct          = 1.00;  // upper limit the selector allows
 #define GV_CMD_PREFIX    "RG_CMD_"                      // v0.73: erledigte Befehls-IDs, ueberleben Neustart und Recompile
 #define GV_SYM_PREFIX    "RG_SYM_"                      // v0.73: welche Symbole eine lebende Instanz haben
 #define COCKPIT_QUOTE_MAX 40                            // v0.82: Obergrenze der Kursliste (siehe WriteCockpit)
+// v0.89: Marktlage je Symbol und Zeiteinheit (der "Scanner"). Derselbe Grundsatz wie beim
+//   Chart: EIN Schreiber je Datei. Das Cockpit schreibt nur den Wunsch (welche Symbole),
+//   der EA nur das Ergebnis. Gerechnet wird HIER und nicht im Browser -- der EA kann Hoch,
+//   Tief und Schluss jedes Symbols auf jeder Zeiteinheit lesen, ohne dass dafuer ein Chart
+//   offen sein muss. Es muessen also keine Kerzen durch die Datei, nur eine Zeile je
+//   Symbol und Zeiteinheit.
+#define COCKPIT_SCANQ    "mamal_scanreq.txt"            // Wunsch (nur das Cockpit schreibt): SYM|SYM|...|Stempel
+#define COCKPIT_SCAN     "mamal_scan.csv"               // Ergebnis (nur der EA schreibt)
+#define COCKPIT_SCAN_TMP "mamal_scan.tmp"
+#define SCAN_MAX          12                            // Symbole. Mehr waere kein Scanner mehr, sondern eine Ideenmaschine.
+#define SCAN_TFS          5                             // M1, M5, M30, H1, H4 -- genau die fuenf, die verlangt wurden
+#define SCAN_LOOK         180                           // so viele Kerzen zurueck wird nach Wendepunkten gesucht
+#define SCAN_K            2                             // Wendepunkt: so viele Kerzen links UND rechts muessen niedriger sein
+#define SCANREQ_IDLE_SEC  600                           // schaut 10 min niemand hin, wird nicht mehr gerechnet
 #define LOCKSALT         "MMT-ls-7731"                  // HMAC-light salt for the lockstate checksum
 
 double g_initialBalance = 0;
@@ -1410,6 +1424,187 @@ void WriteChartBars()
    FileWriteString(w,head+body);
    FileClose(w);
    FileMove(COCKPIT_BARS_TMP,0,COCKPIT_BARS,FILE_REWRITE);   // atomar ersetzen -> kein halb gelesener Chart
+}
+
+//==============================================================================
+//  v0.89: DER SCANNER -- Marktlage je Symbol und Zeiteinheit
+//==============================================================================
+//  Was hier entsteht, ist eine LAGEBESCHREIBUNG und keine Empfehlung. Der EA sagt,
+//  was er gemessen hat, und nennt die Regel dazu; was daraus folgt, entscheidet der
+//  Mensch. Das ist kein Feigenblatt: dieses Werkzeug existiert, um Disziplinfehler
+//  zu verhindern, und ein Werkzeug, dem man Handelsmeinungen glaubt, kann selbst
+//  einen Verlust verursachen. Darum steht in der Datei nur Gemessenes.
+//
+//  REGEL FUER DIE EINSTUFUNG (vom Nutzer so gewaehlt): Struktur.
+//    aufwaerts  = das letzte Hoch liegt hoeher als das vorletzte UND das letzte Tief
+//                 hoeher als das vorletzte
+//    abwaerts   = beide tiefer
+//    unklar     = alles andere. "Unklar" ist ein ehrliches Ergebnis und kommt oft vor;
+//                 ein gleitender Durchschnitt haette stattdessen immer eine Richtung
+//                 behauptet, auch im Seitwaertsmarkt.
+//
+//  REGEL FUER DEN FIBONACCI (vom Nutzer so gewaehlt): der letzte Schwung.
+//    Vom juengsten Wendepunkt zurueck zum juengsten gegenlaeufigen. Ist das Hoch der
+//    juengere, lief die letzte Bewegung aufwaerts: 0 % am Hoch, 100 % am Tief, und der
+//    gemeldete Wert ist, wie weit der Kurs davon zurueckgelaufen ist.
+//
+//  WENDEPUNKT: eine Kerze, deren Hoch hoeher ist als die SCAN_K Kerzen links UND rechts
+//    davon (fuer ein Tief umgekehrt). Die laufende Kerze zaehlt nie mit -- sie ist noch
+//    nicht fertig, und ein Wendepunkt, der sich noch aendern kann, ist keiner.
+//
+//  LAST: hoechstens EIN Symbol je Zyklus. Zwoelf Symbole mal fuenf Zeiteinheiten mal
+//    180 Kerzen waeren alle zwei Sekunden ueber zehntausend Zugriffe; reihum gerechnet
+//    ist eine volle Runde in etwa einer halben Minute durch, und das genuegt fuer eine
+//    Lage, die sich in Stunden bewegt.
+string   g_scanSym[SCAN_MAX];      // gewuenschte Symbole
+string   g_scanOut[SCAN_MAX];      // je Symbol die fertigen Zeilen (alle Zeiteinheiten)
+int      g_scanN   = 0;
+int      g_scanCur = 0;            // welches Symbol ist als naechstes dran
+
+int ScanTfPeriod(int k)
+{
+   if(k==0) return PERIOD_M1;
+   if(k==1) return PERIOD_M5;
+   if(k==2) return PERIOD_M30;
+   if(k==3) return PERIOD_H1;
+   return PERIOD_H4;
+}
+string ScanTfName(int k)
+{
+   if(k==0) return "M1";
+   if(k==1) return "M5";
+   if(k==2) return "M30";
+   if(k==3) return "H1";
+   return "H4";
+}
+
+// Die juengsten zwei Hochs und Tiefs. Index 0 ist das juengste.
+void ScanPivots(string sy,int per,double &ph[],int &phi[],int &phn,
+                                  double &pl[],int &pli[],int &pln)
+{
+   phn=0; pln=0;
+   int bars=iBars(sy,per);
+   int last=bars-SCAN_K-1;
+   if(last>SCAN_LOOK) last=SCAN_LOOK;
+   for(int i=SCAN_K+1;i<=last;i++)        // ab 1+K: die laufende Kerze bleibt aussen vor
+   {
+      double hi=iHigh(sy,per,i), lo=iLow(sy,per,i);
+      if(hi<=0 || lo<=0) continue;        // Luecke in der Historie
+      bool isH=(phn<2), isL=(pln<2);
+      for(int j=1;j<=SCAN_K;j++)
+      {
+         if(isH && (iHigh(sy,per,i-j)>=hi || iHigh(sy,per,i+j)>=hi)) isH=false;
+         if(isL && (iLow (sy,per,i-j)<=lo || iLow (sy,per,i+j)<=lo)) isL=false;
+         if(!isH && !isL) break;
+      }
+      if(isH){ ph[phn]=hi; phi[phn]=i; phn++; }
+      if(isL){ pl[pln]=lo; pli[pln]=i; pln++; }
+      if(phn>=2 && pln>=2) break;
+   }
+}
+
+// Eine Zeile: SYM;TF;Einstufung;Ruecklauf;Tief;Hoch;Richtung;Stellen;Zeit Hoch;Zeit Tief
+//   Einstufung: 1 aufwaerts, -1 abwaerts, 0 unklar, 9 Historie laedt noch
+//   Ruecklauf:  0..1 innerhalb des Schwungs, -1 unbekannt (groesser 1 = Schwung gebrochen)
+string ScanLine(string sy,int tfk)
+{
+   int per=ScanTfPeriod(tfk);
+   string tfs=ScanTfName(tfk);
+   int dg=(int)MarketInfo(sy,MODE_DIGITS); if(dg<=0) dg=5;
+
+   ResetLastError();
+   int bars=iBars(sy,per);
+   int err=GetLastError();
+   // 4066/4073 heissen: MetaTrader laedt die Historie gerade nach. Das ist kein Fehler,
+   //   sondern ein Zustand -- und er gehoert ins Cockpit, statt als 0 ausgeliefert zu werden.
+   if(bars<(SCAN_K*2+12) || err==4066 || err==4073)
+      return sy+";"+tfs+";9;-1;0;0;0;"+IntegerToString(dg)+";0;0\r\n";
+
+   double ph[2],pl[2]; int phi[2],pli[2],phn=0,pln=0;
+   ScanPivots(sy,per,ph,phi,phn,pl,pli,pln);
+
+   int bias=0;
+   if(phn>=2 && pln>=2)
+   {
+      if(ph[0]>ph[1] && pl[0]>pl[1]) bias=1;
+      else if(ph[0]<ph[1] && pl[0]<pl[1]) bias=-1;
+   }
+
+   double r=-1, swLo=0, swHi=0; int dir=0; datetime tH=0,tL=0;
+   if(phn>=1 && pln>=1)
+   {
+      swHi=ph[0]; swLo=pl[0];
+      tH=iTime(sy,per,phi[0]); tL=iTime(sy,per,pli[0]);
+      double px=iClose(sy,per,0);
+      if(px<=0) px=MarketInfo(sy,MODE_BID);
+      double span=swHi-swLo;
+      if(span>0 && px>0)
+      {
+         if(phi[0]<pli[0]){ dir=1;  r=(swHi-px)/span; }   // Hoch ist juenger -> zuletzt aufwaerts
+         else             { dir=-1; r=(px-swLo)/span; }
+         if(r<-1) r=-1;
+         if(r>2)  r=2;                                    // ueber 1: der Schwung ist durchbrochen
+      }
+   }
+   return sy+";"+tfs+";"+IntegerToString(bias)+";"+DoubleToString(r,4)+";"
+         +DoubleToString(swLo,dg)+";"+DoubleToString(swHi,dg)+";"+IntegerToString(dir)+";"
+         +IntegerToString(dg)+";"+IntegerToString((int)tH)+";"+IntegerToString((int)tL)+"\r\n";
+}
+
+void WriteScan()
+{
+   if(!InpCockpit) return;
+   if(!FileIsExist(COCKPIT_SCANQ)){ g_scanN=0; return; }   // niemand will den Scanner
+
+   int h=FileOpen(COCKPIT_SCANQ,FILE_READ|FILE_TXT|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE);
+   if(h==INVALID_HANDLE) return;                           // belegt -- naechster Zyklus
+   string line=FileReadString(h);
+   FileClose(h);
+
+   string f[]; int n=StringSplit(line,(ushort)124,f);
+   if(n<2) return;
+   // Letztes Feld ist der Stempel, davor die Symbole. Schaut niemand mehr hin, hoert der
+   //   EA auf zu rechnen -- derselbe Gedanke wie beim Chart.
+   datetime issued=(datetime)StringToInteger(f[n-1]);
+   datetime nowUtc=TimeGMT();
+   if(issued>0 && nowUtc>0 && (int)(nowUtc-issued)>SCANREQ_IDLE_SEC) return;
+
+   int want=n-1; if(want>SCAN_MAX) want=SCAN_MAX;
+   bool changed=(want!=g_scanN);
+   for(int i=0;i<want;i++)
+   {
+      if(g_scanSym[i]!=f[i]) changed=true;
+      g_scanSym[i]=f[i];
+   }
+   if(changed)
+   {
+      g_scanN=want; g_scanCur=0;
+      for(int c=0;c<SCAN_MAX;c++) g_scanOut[c]="";        // alte Lage gehoert nicht zu neuen Symbolen
+   }
+   if(g_scanN<=0) return;
+
+   // Reihum genau EIN Symbol je Zyklus.
+   if(g_scanCur>=g_scanN) g_scanCur=0;
+   string sy=g_scanSym[g_scanCur];
+   if(StringLen(sy)>0)
+   {
+      string block="";
+      for(int k=0;k<SCAN_TFS;k++) block=block+ScanLine(sy,k);
+      g_scanOut[g_scanCur]=block;
+   }
+   g_scanCur++;
+
+   int tzoff=(nowUtc>0)?(int)(TimeCurrent()-nowUtc):0;
+   string body="";
+   for(int m=0;m<g_scanN;m++) body=body+g_scanOut[m];
+   string head="#scan;"+IntegerToString((int)nowUtc)+";"+IntegerToString(g_scanN)+";"
+              +IntegerToString(tzoff)+";"+IntegerToString(SCAN_K)+";"+IntegerToString(SCAN_LOOK)+"\r\n";
+
+   int w=FileOpen(COCKPIT_SCAN_TMP,FILE_WRITE|FILE_TXT|FILE_ANSI);
+   if(w==INVALID_HANDLE) return;
+   FileWriteString(w,head+body);
+   FileClose(w);
+   FileMove(COCKPIT_SCAN_TMP,0,COCKPIT_SCAN,FILE_REWRITE);  // atomar, nie halb gelesen
 }
 
 // v0.82: Hat dieses Symbol eine lebende Instanz? Dieselbe Pruefung, die weiter unten die
@@ -3080,7 +3275,7 @@ void Cycle()
    if(g_gvDirty && !IsTradeContextBusy()){ GlobalVariablesFlush(); g_gvDirty=false; }   // v0.22: ONE bundled flush per cycle instead of up to 4 synchronous ones; v0.23: do not flush during a trade op (the .dat mirror above stays the crash-safe fail-closed lock persistence, the flush comes next cycle)
    // v0.77: WriteChartBars() im selben Takt und an derselben Stelle — beide machen nur
    //   Datei-E/A, beide laufen nur im Master, und beide sollen denselben Augenblick zeigen.
-   if(InpCockpit && GetTickCount()-g_lastCockpitMs>=2000){ g_lastCockpitMs=GetTickCount(); WriteCockpit(); WriteChartBars(); }   // v0.26/v0.37: live state for the cockpit every 2s. NO IsTradeContextBusy gate — WriteCockpit only does file I/O, never touches the trade thread (otherwise the JSON went stale while the context was busy, e.g. close-queue retries)
+   if(InpCockpit && GetTickCount()-g_lastCockpitMs>=2000){ g_lastCockpitMs=GetTickCount(); WriteCockpit(); WriteChartBars(); WriteScan(); }   // v0.26/v0.37: live state for the cockpit every 2s. NO IsTradeContextBusy gate — WriteCockpit only does file I/O, never touches the trade thread (otherwise the JSON went stale while the context was busy, e.g. close-queue retries)
    // v0.39: Dashboard-Kommando (Tighten-Only). Einzig erlaubtes Kommando: "endday" = freiwillige Selbstsperre
    //   until server midnight. Loosening is IN PRINCIPLE impossible over this channel (only setting a lock).
    if(FileIsExist(COCKPIT_CMD))

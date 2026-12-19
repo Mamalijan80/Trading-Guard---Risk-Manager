@@ -123,6 +123,45 @@
   .pcard .ptag{font:600 10.5px/1 var(--mono);letter-spacing:.02em;padding:3px 6px;
     border-radius:6px;background:var(--card2);color:var(--txt3);border:1px solid var(--line)}
   .pcard .ptag.off{color:var(--red);border-color:var(--red)}
+  /* v0.89: Die Marktlage. Eine Zeile je Symbol, fuenf Felder je Zeile -- M1 bis H4.
+     Bewusst Farbe UND Zeichen: wer rot und gruen nicht unterscheidet, liest den Pfeil. */
+  .mknote{font-size:12.5px;color:var(--txt3);line-height:1.5;margin-bottom:12px}
+  .mkpick{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+  .mkpick button{cursor:pointer;border:1px solid var(--line);background:var(--card2);
+    color:var(--txt2);border-radius:8px;padding:6px 9px;font:600 11.5px/1 var(--mono);
+    -webkit-tap-highlight-color:transparent}
+  .mkpick button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .mktable{display:flex;flex-direction:column;gap:5px}
+  .mkhead,.mkrow{display:grid;grid-template-columns:minmax(66px,1.3fr) repeat(5,1fr);
+    gap:4px;align-items:center}
+  .mkhead{font:700 9.5px/1 var(--mono);color:var(--txt3);letter-spacing:.04em;
+    padding:0 2px 2px;text-align:center}
+  .mkhead span:first-child{text-align:left}
+  .mkrow{cursor:pointer;background:var(--card2);border:1px solid var(--line);
+    border-radius:10px;padding:7px 6px;-webkit-tap-highlight-color:transparent}
+  .mkrow.open{border-color:var(--accent)}
+  .mkrow .ms{font:700 12.5px/1.2 var(--mono);padding-inline-start:4px;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap}
+  .mkrow .mb{text-align:center;border-radius:6px;padding:5px 2px;
+    font:700 11px/1 var(--mono)}
+  .mb.up{background:var(--green-bg);color:#127a37}
+  .mb.dn{background:var(--red-bg);color:#b3000f}
+  .mb.fl{background:var(--card);color:var(--txt3)}
+  .mb.wt{background:var(--card);color:var(--txt3);opacity:.5}
+  .mkdet{background:var(--card2);border:1px solid var(--line);border-top:0;
+    border-radius:0 0 10px 10px;padding:4px 10px 10px;margin-top:-6px}
+  .mkdet .md{padding:9px 0;border-top:1px solid var(--line2)}
+  .mkdet .md:first-child{border-top:0}
+  .mkdet .mdt{font:700 12px/1.3 var(--mono)}
+  .mkdet .mdr{font-size:11.5px;color:var(--txt3);margin-top:2px;line-height:1.45}
+  .mkdet .mdf{font:600 11px/1.4 var(--mono);color:var(--txt2);margin-top:3px}
+  .mkdet .mdh{margin-top:5px;padding:7px 9px;border-radius:8px;background:var(--amber-bg);
+    color:var(--amber);font-size:11.5px;line-height:1.45;font-weight:600}
+  .mkzone{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:13px;
+    font-size:12px;color:var(--txt3)}
+  .mkzone input{width:58px;padding:6px 7px;border:1px solid var(--line);border-radius:8px;
+    background:var(--card);color:var(--txt);font:600 12px/1 var(--mono);text-align:center}
+  .mkfoot{margin-top:9px;font:600 10.5px/1.4 var(--mono);color:var(--txt3)}
   .banner{margin:14px 0 0;padding:13px 18px;border-radius:12px;font-weight:600;box-shadow:var(--shadow)}
   .banner.red{background:var(--red-bg);border:1px solid rgba(215,0,21,.18);color:var(--red)}
   .banner.amber{background:var(--amber-bg);border:1px solid rgba(154,91,0,.18);color:var(--amber)}
@@ -303,6 +342,7 @@
   body[data-tab="trade"]    [data-sec]:not([data-sec="trade"]),
   body[data-tab="overview"] [data-sec]:not([data-sec="overview"]),
   body[data-tab="analysis"] [data-sec]:not([data-sec="analysis"]),
+  body[data-tab="market"]   [data-sec]:not([data-sec="market"]),
   body[data-tab="journal"]  [data-sec]:not([data-sec="journal"]){display:none !important}
   /* Am Telefon unten festgenagelt, wie es dort jede App macht: der Daumen liegt da,
      und die Leiste wandert nicht mit dem Inhalt weg. env(safe-area-inset-bottom)
@@ -829,6 +869,7 @@
   <nav class="tabs" id="tabs" role="tablist">
     <button class="tab" type="button" data-tab="trade" role="tab" aria-selected="false"><i aria-hidden="true">&#128200;</i><span data-i18n="tab.trade">Traden</span></button>
     <button class="tab" type="button" data-tab="overview" role="tab" aria-selected="false"><i aria-hidden="true">&#128737;</i><span data-i18n="tab.overview">&Uuml;berblick</span></button>
+    <button class="tab" type="button" data-tab="market" role="tab" aria-selected="false"><i aria-hidden="true">&#128208;</i><span data-i18n="tab.market">Markt</span></button>
     <button class="tab" type="button" data-tab="analysis" role="tab" aria-selected="false"><i aria-hidden="true">&#128202;</i><span data-i18n="tab.analysis">Analyse</span></button>
     <button class="tab" type="button" data-tab="journal" role="tab" aria-selected="false"><i aria-hidden="true">&#128211;</i><span data-i18n="tab.journal">Journal</span></button>
   </nav>
@@ -1054,6 +1095,22 @@
 
     <h2 id="offHead" style="display:none" data-i18n="h2.off">Bewusst ausgeschaltet</h2>
     <div class="off-list" id="off"></div>
+
+    <h2 data-i18n="h2.market">Marktlage</h2>
+    <div class="card" id="mkCard" style="padding:14px">
+      <div class="mknote onote" data-i18n="market.note">Gemessen, nicht vorhergesagt: der EA liest Hochs und Tiefs und sagt, was dort steht. Jede Einstufung nennt ihre Regel. Was daraus folgt, entscheidest du.</div>
+      <div class="mkpick" id="mkPick"></div>
+      <div class="mktable" id="mkTable"></div>
+      <div class="mkzone">
+        <span data-i18n="market.zone.label">Hinweis, wenn der R&uuml;cklauf liegt zwischen</span>
+        <input id="mkZ1" type="number" min="0" max="100" step="1" value="38" inputmode="numeric">
+        <span>%</span>
+        <span data-i18n="market.zone.and">und</span>
+        <input id="mkZ2" type="number" min="0" max="100" step="1" value="62" inputmode="numeric">
+        <span>%</span>
+      </div>
+      <div class="mkfoot" id="mkFoot">&mdash;</div>
+    </div>
 
     <h2 data-i18n="h2.journal">Letzte Ereignisse</h2>
     <div class="card jwrap"><table><thead><tr>
@@ -1819,6 +1876,153 @@ setInterval(paintLock,1000);   // smooth clock between the polls
 // ==== v0.39: Puffer-Tacho ====
 let LASTSTATE=null, LASTA=null, CCY='EUR';
 
+// ==== v0.89: Die Marktlage ============================================================
+// Was hier steht, ist GEMESSEN und nicht vorhergesagt, und jede Einstufung nennt ihre
+//   Regel mit. Das ist kein Zierrat: dieses Werkzeug existiert, um Disziplinfehler zu
+//   verhindern, und eine Zahl, der man glaubt wie einem Orakel, kann selbst einen
+//   Verlust verursachen. Eine Aussage, die ihre Regel nennt, kann man pruefen.
+// Gerechnet wird im EA. Das Cockpit sagt nur, WELCHE Symbole -- und solange es fragt,
+//   weiss der EA, dass jemand hinsieht.
+const MKTF=['M1','M5','M30','H1','H4'];
+let MKSY=[], MKZ=[38,62], MKOPEN='', MKDATA=null, MKT=0, MKBUSY=false;
+try{ const a=JSON.parse(localStorage.getItem('mamalScanSyms')||'[]'); if(Array.isArray(a)) MKSY=a.slice(0,12); }catch(e){}
+try{ const z=JSON.parse(localStorage.getItem('mamalScanZone')||'[]');
+     if(Array.isArray(z)&&z.length===2) MKZ=[Number(z[0]),Number(z[1])]; }catch(e){}
+
+// Alle Symbole, die dieses Konto ueberhaupt anbietet: zuerst die mit einer lebenden
+//   Instanz, dann die uebrigen Kurse. Dieselbe Reihenfolge wie in der Orderkarte.
+function mkAll(){
+  const st=LASTSTATE||{}, out=[];
+  const add=x=>{ if(x&&out.indexOf(x)<0) out.push(x); };
+  (Array.isArray(st.active)?st.active:[]).forEach(add);
+  if(st.symbol) add(st.symbol);
+  Object.keys(st.quotes||{}).forEach(add);
+  return out;
+}
+function mkSave(){
+  try{ localStorage.setItem('mamalScanSyms',JSON.stringify(MKSY)); }catch(e){}
+}
+function mkPick(){
+  const box=$('mkPick'); if(!box) return;
+  const all=mkAll();
+  if(!MKSY.length&&all.length) MKSY=all.slice(0,5);      // beim ersten Mal die naechstliegenden
+  const h=all.map(function(sy){
+    return '<button type="button" data-sy="'+esc(sy)+'" class="'+(MKSY.indexOf(sy)>=0?'on':'')+'">'
+      +esc(sy)+'</button>'; }).join('');
+  if(box.dataset.h!==h){ box.innerHTML=h; box.dataset.h=h; }
+}
+function mkBias(b){
+  if(b===1)  return {c:'up',x:'\u25b2'};
+  if(b===-1) return {c:'dn',x:'\u25bc'};
+  if(b===9)  return {c:'wt',x:'\u2026'};
+  return {c:'fl',x:'\u2013'};
+}
+function mkRow(sym,rows){
+  let cells='';
+  for(let i=0;i<MKTF.length;i++){
+    const r=rows[MKTF[i]], b=mkBias(r?r.bias:9);
+    cells+='<div class="mb '+b.c+'">'+b.x+'</div>';
+  }
+  return '<div class="mkrow'+(MKOPEN===sym?' open':'')+'" data-sy="'+esc(sym)+'">'
+        +'<div class="ms">'+esc(sym)+'</div>'+cells+'</div>'
+        +(MKOPEN===sym?mkDetail(sym,rows):'');
+}
+// Der ausfuehrliche Teil. Hier steht je Zeiteinheit die Regel, der letzte Schwung und
+//   der Ruecklauf -- und NUR wenn er in der selbst gesetzten Spanne liegt, der Hinweis.
+function mkDetail(sym,rows){
+  let h='<div class="mkdet">';
+  for(let i=0;i<MKTF.length;i++){
+    const tf=MKTF[i], r=rows[tf];
+    h+='<div class="md">';
+    if(!r){ h+='<div class="mdt">'+tf+' &middot; '+esc(t('market.wait'))+'</div></div>'; continue; }
+    const name=(r.bias===1)?t('market.up'):(r.bias===-1)?t('market.down')
+              :(r.bias===9)?t('market.loading'):t('market.flat');
+    h+='<div class="mdt">'+tf+' &middot; '+esc(name)+'</div>';
+    h+='<div class="mdr">'+esc(
+         (r.bias===1)?t('market.rule.up'):(r.bias===-1)?t('market.rule.down')
+        :(r.bias===9)?t('market.rule.loading'):t('market.rule.flat'))+'</div>';
+    if(r.dir!==0&&r.hi>r.lo){
+      const a=(r.dir===1)?r.lo:r.hi, b=(r.dir===1)?r.hi:r.lo;   // in Richtung der Bewegung lesen
+      h+='<div class="mdf">'+esc(t('market.swing'))+' '+esc(fmtPrice(a,r.dg))
+        +' \u2192 '+esc(fmtPrice(b,r.dg));
+      if(r.r>=-0.5) h+=' &middot; '+esc(t('market.retr'))+' '+de(r.r*100,0)+'%';
+      h+='</div>';
+      // Der Hinweis. Er kommt nur, wenn die Einstufung UND die Richtung des Schwungs
+      //   zusammenpassen und der Ruecklauf in der Spanne liegt, die du selbst gesetzt hast.
+      const pc=r.r*100;
+      if(r.bias!==0&&r.bias!==9&&r.dir===r.bias&&pc>=MKZ[0]&&pc<=MKZ[1])
+        h+='<div class="mdh">'+esc(t(r.bias===1?'market.hint.up':'market.hint.down',
+             {pc:de(pc,0),a:de(MKZ[0],0),b:de(MKZ[1],0)}))+'</div>';
+    }
+    h+='</div>';
+  }
+  return h+'</div>';
+}
+function mkRender(){
+  const box=$('mkTable'); if(!box) return;
+  mkPick();
+  if(!MKSY.length){ box.innerHTML='<div class="mkfoot">'+esc(t('market.none'))+'</div>'; box.dataset.h='-'; return; }
+  const by={};
+  ((MKDATA&&MKDATA.rows)||[]).forEach(function(r){ (by[r.sym]=by[r.sym]||{})[r.tf]=r; });
+  let h='<div class="mkhead"><span></span>';
+  for(let i=0;i<MKTF.length;i++) h+='<span>'+MKTF[i]+'</span>';
+  h+='</div>';
+  for(let i=0;i<MKSY.length;i++) h+=mkRow(MKSY[i],by[MKSY[i]]||{});
+  if(box.dataset.h!==h){ box.innerHTML=h; box.dataset.h=h; }
+  const f=$('mkFoot');
+  if(f){
+    const at=MKDATA&&MKDATA.at?new Date(MKDATA.at):null;
+    const tag=(LANG==='fa')?'fa-IR-u-ca-gregory-nu-latn':(LANG==='en')?'en-GB':'de-DE';
+    f.textContent=at?t('market.foot',{t:at.toLocaleTimeString(tag,{hour:'2-digit',minute:'2-digit',second:'2-digit'}),
+                                      k:(MKDATA.k||0),n:(MKDATA.look||0)})
+                    :t('market.foot.wait');
+  }
+}
+async function mkLoad(force){
+  if(document.body.dataset.tab!=='market'&&!force) return;
+  if(MKBUSY) return;
+  if(!force&&Date.now()-MKT<3500) return;
+  MKBUSY=true; MKT=Date.now();
+  try{
+    mkPick();
+    const q=MKSY.length?('syms='+encodeURIComponent(MKSY.join('|'))):'';
+    const j=await (await fetch('/scan'+AQ(q))).json();
+    if(j&&j.ok) MKDATA=j;
+  }catch(e){}
+  MKBUSY=false;
+  mkRender();
+}
+(function(){
+  const pick=$('mkPick'), tab=$('mkTable'), z1=$('mkZ1'), z2=$('mkZ2');
+  if(pick) pick.addEventListener('click',function(ev){
+    const b=ev.target.closest('button'); if(!b||!b.dataset.sy) return;
+    const sy=b.dataset.sy, i=MKSY.indexOf(sy);
+    // Zwoelf ist die Grenze des EA. Mehr waere ohnehin kein Ueberblick mehr.
+    if(i>=0) MKSY.splice(i,1); else if(MKSY.length<12) MKSY.push(sy);
+    if(MKOPEN&&MKSY.indexOf(MKOPEN)<0) MKOPEN='';
+    mkSave(); mkRender(); mkLoad(true);
+  });
+  if(tab) tab.addEventListener('click',function(ev){
+    const r=ev.target.closest('.mkrow'); if(!r) return;
+    MKOPEN=(MKOPEN===r.dataset.sy)?'':r.dataset.sy;
+    mkRender();
+  });
+  function zone(){
+    let a=Math.round(Number(z1.value)), b=Math.round(Number(z2.value));
+    if(!isFinite(a)) a=38; if(!isFinite(b)) b=62;
+    a=Math.max(0,Math.min(100,a)); b=Math.max(0,Math.min(100,b));
+    if(a>b){ const x=a; a=b; b=x; }        // verdreht eingegeben ist kein Fehler, nur verdreht
+    MKZ=[a,b];
+    try{ localStorage.setItem('mamalScanZone',JSON.stringify(MKZ)); }catch(e){}
+    mkRender();
+  }
+  if(z1&&z2){
+    z1.value=String(MKZ[0]); z2.value=String(MKZ[1]);
+    z1.addEventListener('change',zone); z2.addEventListener('change',zone);
+  }
+  setInterval(function(){ mkLoad(false); },4000);
+})();
+
 // ==== v0.88: Der Plan-Haken ============================================================
 // Eine Frage, zwei Knoepfe, gestellt im EINSTIEG. Nicht nach dem Schliessen: dort faerbt
 //   das Ergebnis die Antwort, und ein Gewinn fuehlt sich fast immer nach Plan an. Was
@@ -1826,7 +2030,7 @@ let LASTSTATE=null, LASTA=null, CCY='EUR';
 //   nicht ob der Trade Geld brachte, sondern ob es der Trade war, den du machen wolltest.
 // Grundsatz: die Karte sperrt NICHTS und unterbricht nichts. "spaeter" laesst sie fuer
 //   diese Sitzung verschwinden; der Haken kann jederzeit nachgetragen werden.
-let PTAGS={}, PSKIP={}, PTAGSFOR=null;
+let PTAGS={}, PSKIP={}, PTAGSFOR=null, PLAST=null;
 const PSKIP_MS=30*60*1000;   // "spaeter" heisst eine halbe Stunde, nicht "nie mehr"
 try{ PSKIP=JSON.parse(localStorage.getItem('mamalPlanSkip')||'{}')||{}; }catch(e){ PSKIP={}; }
 async function planLoad(){
@@ -1867,7 +2071,7 @@ function planAsk(st){
   if(!o){ box.style.display='none'; box.dataset.tk=''; return; }
   const tk=String(o.t);
   if(box.dataset.tk!==tk){
-    box.dataset.tk=tk;
+    box.dataset.tk=tk; PLAST={t:tk,sym:o.sym};
     const q=(st&&st.quotes)||{}, dg=(q[o.sym]&&q[o.sym].dg)||2;
     const dir=(Number(o.typ)===0)?t('order.dir.buy'):t('order.dir.sell');
     $('planSub').textContent=o.sym+' · '+dir+' · '+Number(o.lots).toFixed(2)
@@ -1888,10 +2092,25 @@ async function planSet(v){
   //   waehrend jemand schon weitertippt. Scheitert das Schreiben, kommt sie zurueck.
   PTAGS[tk]={v:v,t:Date.now()};
   box.style.display='none'; box.dataset.tk='';
+  // v0.89: Die Marktlage dieses Symbols im Augenblick des Einstiegs mitschreiben --
+  //   das ist die Voraussetzung dafuer, spaeter sagen zu koennen, wie oft ein Hinweis
+  //   bei DIR aufging. Fehlt sie (Symbol nicht beobachtet, Reiter nie geoeffnet),
+  //   bleibt das Feld leer, statt etwas zu erfinden.
+  let ctx='';
+  const sy=(PLAST&&PLAST.t===tk)?PLAST.sym:'';
+  if(sy&&MKDATA&&Array.isArray(MKDATA.rows)){
+    const part=[];
+    for(let i=0;i<MKDATA.rows.length;i++){
+      const r=MKDATA.rows[i];
+      if(r.sym!==sy||r.bias===9) continue;
+      part.push(r.tf+':'+r.bias+'@'+(r.r>=-0.5?r.r.toFixed(2):'-1'));
+    }
+    ctx=part.join(',');
+  }
   renderPositions(LASTSTATE);
   try{
-    const j=await (await fetch('/tag'+AQ('ticket='+encodeURIComponent(tk)+'&v='+v),
-      {method:'POST'})).json();
+    const j=await (await fetch('/tag'+AQ('ticket='+encodeURIComponent(tk)+'&v='+v
+      +(ctx?('&ctx='+encodeURIComponent(ctx)):'')),{method:'POST'})).json();
     if(!j||!j.ok){ delete PTAGS[tk]; renderPositions(LASTSTATE); planAsk(LASTSTATE); }
   }catch(e){ delete PTAGS[tk]; renderPositions(LASTSTATE); planAsk(LASTSTATE); }
 }
@@ -2595,13 +2814,14 @@ async function loadAnalytics(){ try{ const a=await (await fetch('/analytics'+AQ(
 // Dokument: eine Liste von Indizes waere beim naechsten eingeschobenen Abschnitt still
 // falsch, und zwar auf die unangenehme Art -- der Abschnitt landete im falschen Reiter,
 // ohne dass irgendetwas kaputt aussaehe.
-const TABIDS=['trade','overview','analysis','journal'];
+const TABIDS=['trade','overview','market','analysis','journal'];
 const TABSEC={
   'h2.buffer':'trade','h2.newPosition':'trade','h2.openPositions':'trade',
   'h2.accounts':'overview','h2.challenge':'overview','h2.equity':'overview',
   'h2.rules':'overview','h2.off':'overview',
   'h2.trend':'analysis','h2.stats':'analysis','h2.edge':'analysis',
   'h2.hours':'analysis','h2.weak':'analysis','h2.calendar':'analysis',
+  'h2.market':'market',
   'h2.journal':'journal'};
 function tabMark(){
   const con=$('content'); if(!con) return;
@@ -2661,6 +2881,7 @@ function tabGo(id){
     b.classList.toggle('on',on); b.setAttribute('aria-selected',on?'true':'false'); });
   window.scrollTo(0,0);
   if(id==='trade'){ chPaint(); chLoad(true); }
+  if(id==='market') mkLoad(true);
 }
 // v0.80: Der ⋯-Knopf. Nur am Telefon sichtbar; am Rechner steht ohnehin alles da.
 (function(){

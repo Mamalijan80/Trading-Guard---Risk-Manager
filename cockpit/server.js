@@ -57,7 +57,7 @@ const auth  = require('./auth');
 // Diese Konstante ist ab hier die einzige Quelle. Sie geht in die Startausgabe, in /state
 // und von dort in die Fusszeile. Beim Hochzaehlen NUR hier anfassen — package.json traegt
 // dieselbe Nummer, und cockpit/vercheck.py haelt beide zusammen.
-const SRV_VER = '0.88';
+const SRV_VER = '0.89';
 
 // PORT ohne Praefix ist die Konvention der PaaS-Anbieter (Railway, Heroku, Fly) — sie geben
 // den Port vor. MAMAL_PORT hat Vorrang, damit lokal nichts kippt.
@@ -878,6 +878,46 @@ function askChart(acct, sym, tf, n) {
                      sym + '|' + tf + '|' + n + '|' + Math.floor(Date.now() / 1000) + '\n', 'latin1');
     return true;
   } catch (e) { return false; }
+}
+
+// ── v0.89: Der Scanner ──────────────────────────────────────────────────────
+// Gerechnet wird im EA, nicht hier. Das Cockpit schreibt nur, WELCHE Symbole es sehen
+// will, und liest, was zurueckkommt. Derselbe Grundsatz wie beim Chart: ein Schreiber
+// je Datei. Der Stempel sagt dem EA, dass jemand hinsieht -- sonst rechnet er nicht.
+function scanAsk(acct, syms) {
+  const dir = dirForAccount(acct);
+  if (!dir) return false;
+  const list = (syms || []).map(safeSym).filter(Boolean).slice(0, 12);
+  if (!list.length) return false;
+  try {
+    fs.writeFileSync(path.join(dir, 'mamal_scanreq.txt'),
+                     list.join('|') + '|' + Math.floor(Date.now() / 1000) + '\n', 'latin1');
+    return true;
+  } catch (e) { return false; }
+}
+// Eine Zeile je Symbol und Zeiteinheit: SYM;TF;Einstufung;Ruecklauf;Tief;Hoch;Richtung;
+//   Stellen;Zeit Hoch;Zeit Tief. Was der EA nicht messen konnte, kommt als 9 (laedt) oder
+//   -1 (unbekannt) herein und wird hier NICHT zu einer Zahl geschoent.
+function readScan(acct) {
+  const dir = dirForAccount(acct);
+  if (!dir) return { ok: false, error: 'kein Ordner' };
+  let lines;
+  try { lines = fs.readFileSync(path.join(dir, 'mamal_scan.csv'), 'latin1').split(/\r?\n/).filter(Boolean); }
+  catch (e) { return { ok: true, wait: true, rows: [] }; }   // noch nichts da ist kein Fehler
+  if (!lines.length || lines[0].charAt(0) !== '#') return { ok: true, wait: true, rows: [] };
+  const hd = lines[0].slice(1).split(';');
+  const tzoff = Number(hd[3]) || 0;
+  const rows = [];
+  for (const l of lines.slice(1)) {
+    const c = l.split(';');
+    if (c.length < 10) continue;
+    rows.push({ sym: c[0], tf: String(c[1] || '').toUpperCase(), bias: Number(c[2]),
+                r: Number(c[3]), lo: Number(c[4]), hi: Number(c[5]), dir: Number(c[6]),
+                dg: Number(c[7]) || 2,
+                tHi: (Number(c[8]) || 0) * 1000, tLo: (Number(c[9]) || 0) * 1000 });
+  }
+  return { ok: true, at: (Number(hd[1]) || 0) * 1000, n: Number(hd[2]) || 0,
+           tzoff: tzoff, k: Number(hd[4]) || 0, look: Number(hd[5]) || 0, rows: rows };
 }
 
 // iTime() liefert BROKERZEIT, der Rekorder oben UTC. Zwei Quellen auf zwei Zeitachsen
@@ -1707,6 +1747,15 @@ function handler(req, res) {
     //   haetten Haken und Positionen verschiedene Besitzer, sobald die Oberflaeche die
     //   Kontonummer noch nicht kennt -- und das faellt erst Wochen spaeter auf.
     const tacct = acct || String(((readState(acct) || {}).account) || '');
+    // v0.89: Marktlage lesen und die Beobachtungsliste setzen.
+    if (p === '/scan') {
+      const want = (u.searchParams.get('syms') || '').split('|').map(x => x.trim()).filter(Boolean);
+      // Die Liste geht bei JEDER Abfrage mit hinaus: der Stempel darin ist das Zeichen
+      //   an den EA, dass jemand hinsieht. Hoert das Cockpit auf zu fragen, hoert der
+      //   EA nach zehn Minuten von selbst auf zu rechnen.
+      if (want.length) scanAsk(acct, want);
+      return sendJson(res, Object.assign({ asked: want.length }, readScan(acct)));
+    }
     if (p === '/tags') return sendJson(res, { ok: true, acct: tacct, tags: readTags(tacct) });
     if (p === '/tag') {
       if (req.method !== 'POST') { res.writeHead(405); return res.end('POST only'); }
@@ -1716,8 +1765,14 @@ function handler(req, res) {
       if (!tk) return sendJson(res, { ok: false, error: 'ticket erforderlich' });
       if (v !== 'plan' && v !== 'off' && v !== 'skip' && v !== 'clear')
         return sendJson(res, { ok: false, error: 'v muss plan, off, skip oder clear sein' });
+      // v0.89: die Marktlage im Augenblick des Einstiegs, kompakt: "M1:1@0.42,M5:-1@0.48".
+      //   Sie wird nur MITGESCHRIEBEN, nicht ausgewertet. Erst wenn genug Trades
+      //   zusammengekommen sind, laesst sich sagen, wie oft ein Hinweis bei DIESEM
+      //   Nutzer aufging -- und bis dahin soll hier auch keine Zahl so tun als ob.
+      const ctx = (u.searchParams.get('ctx') || '').replace(/[^A-Za-z0-9:.,@+-]/g, '').slice(0, 160);
       const o = readTags(tacct);
-      if (v === 'clear') delete o[tk]; else o[tk] = { v: v, t: Date.now() };
+      if (v === 'clear') delete o[tk];
+      else o[tk] = ctx ? { v: v, t: Date.now(), ctx: ctx } : { v: v, t: Date.now() };
       try { writeTags(tacct, o); }
       catch (e) { return sendJson(res, { ok: false, error: 'nicht speicherbar: ' + e.message }); }
       return sendJson(res, { ok: true, ticket: tk, v: v });
