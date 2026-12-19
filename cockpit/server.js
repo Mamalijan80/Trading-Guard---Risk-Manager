@@ -57,7 +57,7 @@ const auth  = require('./auth');
 // Diese Konstante ist ab hier die einzige Quelle. Sie geht in die Startausgabe, in /state
 // und von dort in die Fusszeile. Beim Hochzaehlen NUR hier anfassen — package.json traegt
 // dieselbe Nummer, und cockpit/vercheck.py haelt beide zusammen.
-const SRV_VER = '0.75';
+const SRV_VER = '0.76';
 
 // PORT ohne Praefix ist die Konvention der PaaS-Anbieter (Railway, Heroku, Fly) — sie geben
 // den Port vor. MAMAL_PORT hat Vorrang, damit lokal nichts kippt.
@@ -733,6 +733,110 @@ function equitySeries(acct, n) {
   } catch (e) { return []; }
 }
 
+// ===== v0.76: Kursreihe je Symbol — die Grundlage fuer den Chart ==============
+// WARUM DAS HIER ENTSTEHT UND NICHT IM EA: der EA schreibt ausschliesslich den
+// MOMENTANKURS (quotes{bid,ask,dg,pt,stp}) — keinen einzigen Balken. Einen Chart
+// "direkt vom Broker" gibt es also nicht abzuholen, und die Alternative waere, den
+// EA zu aendern und in MetaEditor neu zu kompilieren. Das trifft ein laufendes
+// Challenge-Konto mit einem EA, der nie live getestet wurde. Der Server dagegen
+// bekommt denselben Kurs ohnehin alle zwei Sekunden frei Haus: er muss ihn nur
+// behalten.
+//
+// GESPEICHERT WIRD NUR M1. Alles Groebere (M5, M15, M30, H1, H4) rechnet
+// barsFor() daraus zusammen. Das ist der Unterschied zwischen einer Kursreihe und
+// einem Chart mit umschaltbarer Zeiteinheit: eine rohe Punktfolge laesst sich
+// nicht sinnvoll umschalten, Minutenkerzen schon. Eine Kerze je Minute und Symbol
+// sind ~35 Byte; sieben Tage ergeben gut 10.000 Zeilen, also rund 350 kB je Symbol.
+//
+// GENOMMEN WIRD DER BID. MT4 zeichnet seine Charts aus dem Bid, und wer den Chart
+// hier mit dem im Terminal vergleicht, soll dieselbe Linie sehen. Der Ask steckt
+// weiter im Zustand und bleibt fuer Spread und Einstiegspreis zustaendig.
+const BARS_DIR = path.join(DATA_DIR, 'bars');
+try { fs.mkdirSync(BARS_DIR, { recursive: true }); }
+catch (e) { console.error('  WARNUNG: ' + BARS_DIR + ' ist nicht anlegbar (' + e.message + ') — kein Chart.'); }
+
+// Symbolnamen kommen vom Broker und koennen Punkte, Striche und Suffixe tragen
+//   (XAUUSD.r, EURUSD-ECN). Alles andere faellt weg: der Name wird zum Dateinamen,
+//   und ein Schraegstrich darin waere ein Pfad-Ausbruch.
+function safeSym(x) { return String(x || '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 24); }
+function barFile(acct, sym) {
+  return path.join(BARS_DIR, String(acct).replace(/\D/g, '') + '_' + safeSym(sym) + '.csv');
+}
+
+// Die offene Kerze lebt im Speicher und wird erst beim Minutenwechsel geschrieben.
+//   Haette jede Abtastung eine Zeile angehaengt, waere die Datei zwoelfmal so gross
+//   und muesste beim Lesen jedes Mal zusammengefasst werden.
+const curBar = new Map();                      // "konto|symbol" -> {min,o,h,l,c}
+
+setInterval(() => {
+  for (const a of accountsList()) {
+    if (a.ageMs > 15000) continue;             // nur Konten, die gerade liefern
+    if (!/^\d+$/.test(String(a.account))) continue;
+    const st = readState(a.account);
+    if (!st || !st.quotes) continue;
+    const minute = Math.floor(Date.now() / 60000) * 60000;
+    for (const sym of Object.keys(st.quotes)) {
+      const q = st.quotes[sym];
+      const px = Number(q && q.bid);
+      if (!isFinite(px) || px <= 0) continue;
+      const key = a.account + '|' + sym;
+      const b = curBar.get(key);
+      if (!b || b.min !== minute) {
+        if (b) fs.appendFile(barFile(a.account, sym),
+                             b.min + ';' + b.o + ';' + b.h + ';' + b.l + ';' + b.c + '\n', () => {});
+        curBar.set(key, { min: minute, o: px, h: px, l: px, c: px });
+      } else {
+        if (px > b.h) b.h = px;
+        if (px < b.l) b.l = px;
+        b.c = px;
+      }
+    }
+  }
+}, 5000);
+
+// Deckel wie bei der Equity-Kurve: stuendlich auf die letzten sieben Tage kuerzen.
+setInterval(() => {
+  try {
+    for (const f of fs.readdirSync(BARS_DIR)) {
+      const fp = path.join(BARS_DIR, f);
+      if (!/\.csv$/.test(f)) continue;
+      if (fs.statSync(fp).size < 512 * 1024) continue;
+      const lines = fs.readFileSync(fp, 'latin1').split('\n').filter(Boolean);
+      fs.writeFileSync(fp, lines.slice(-10080).join('\n') + '\n', 'latin1');
+    }
+  } catch (e) { /* Kuerzen ist Komfort, kein Muss */ }
+}, 3600 * 1000);
+
+// Die Zeiteinheiten, die die Oberflaeche anbieten darf. Was hier nicht steht, gibt
+//   es nicht — /series nimmt keinen frei gewaehlten Faktor entgegen.
+const TF_MIN = { M1: 1, M5: 5, M15: 15, M30: 30, H1: 60, H4: 240 };
+
+function barsFor(acct, sym, tf, n) {
+  const step = TF_MIN[tf] || 5;
+  const want = Math.min(600, Math.max(20, n || 180));
+  let lines = [];
+  try { lines = fs.readFileSync(barFile(acct, sym), 'latin1').split('\n').filter(Boolean); }
+  catch (e) { lines = []; }
+  // Die laufende Minute mit anhaengen, sonst haengt der Chart bis zu 60 s hinterher —
+  //   und ausgerechnet die letzte Kerze ist die, auf die man beim Setzen des Stops schaut.
+  const open = curBar.get(acct + '|' + sym);
+  if (open) lines.push(open.min + ';' + open.o + ';' + open.h + ';' + open.l + ';' + open.c);
+  const out = [];
+  for (const l of lines.slice(-(want * step + step))) {
+    const c = l.split(';');
+    const t = Number(c[0]), o = Number(c[1]), h = Number(c[2]), lo = Number(c[3]), cl = Number(c[4]);
+    if (!(t > 0) || !isFinite(o) || !isFinite(cl)) continue;
+    const slot = Math.floor(t / (step * 60000)) * step * 60000;
+    const last = out.length ? out[out.length - 1] : null;
+    if (last && last[0] === slot) {
+      if (h > last[2]) last[2] = h;
+      if (lo < last[3]) last[3] = lo;
+      last[4] = cl;
+    } else out.push([slot, o, h, lo, cl]);
+  }
+  return out.slice(-want);
+}
+
 // ===== v0.62: Trade-Akte =====================================================
 // Builds a complete file out of the journal lines of ONE ticket and formulates
 // a plain-text summary from it — including the question whether moving
@@ -1242,6 +1346,26 @@ function handler(req, res) {
   //   Oberflaeche davon nichts gewusst und zeigte "Kaufen"/"Verkaufen" voll bedienbar an —
   //   am Handy der gefaehrlichst aussehende Knopf der Seite, und er konnte nie etwas ausloesen.
   if (p === '/state')     return sendJson(res, { ok: true, state: readState(acct), ageMs: stateAgeMs(acct), serverPort: PORT, srv: SRV_VER, relay: !!RELAY_ROOT, accounts: accountsList() });
+
+  // v0.76: Kerzen fuer den Chart. Ohne sym das Symbol des Charts, auf dem der EA
+  //   laeuft — das ist in aller Regel genau das, was gehandelt werden soll.
+  if (p === '/series') {
+    const st   = readState(acct);
+    const syms = (st && st.quotes) ? Object.keys(st.quotes) : [];
+    const sym  = safeSym(u.searchParams.get('sym') || (st && st.symbol) || syms[0] || '');
+    const tf   = String(u.searchParams.get('tf') || 'M5').toUpperCase();
+    if (!sym) return sendJson(res, { ok: false, error: 'kein Symbol — liefert der EA gerade Kurse?' });
+    if (!TF_MIN[tf]) return sendJson(res, { ok: false, error: 'unbekannte Zeiteinheit ' + tf });
+    // Ein erfundenes Symbol lieferte sonst ok:true mit leerer Liste — die Oberflaeche
+    //   haette einen leeren Chart gezeigt statt zu sagen, dass es das Symbol nicht gibt.
+    //   Nicht mehr notiert, aber frueher aufgezeichnet bleibt gueltig: ein geschlossener
+    //   Markt steht nicht mehr in quotes, seine Historie aber sehr wohl.
+    if (syms.indexOf(sym) < 0 && !fs.existsSync(barFile(acct, sym)))
+      return sendJson(res, { ok: false, error: 'unbekanntes Symbol ' + sym, symbols: syms });
+    return sendJson(res, { ok: true, sym, tf, tfs: Object.keys(TF_MIN), symbols: syms,
+                           quote: (st && st.quotes && st.quotes[sym]) || null,
+                           bars: barsFor(acct, sym, tf, Number(u.searchParams.get('n'))) });
+  }
   if (p === '/accounts')  return sendJson(res, accountsList());
   // v0.45-fix (Verify): filter FIRST, cap AFTERWARDS. Before, slice(-80) cut into the raw data, so that
   // periodic INFO lines pushed real events out of the cockpit list.
