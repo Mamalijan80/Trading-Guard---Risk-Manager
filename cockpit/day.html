@@ -149,7 +149,7 @@ async function load(){
   $('dtitle').textContent=fmtDay(x.date||D);
   const nv=$('net'); nv.textContent=eur(x.net||0); nv.className='v '+((x.net||0)>0.005?'pos':(x.net||0)<-0.005?'neg':'flat');
   $('k-trades').textContent=x.closes||0; $('k-wins').textContent=x.wins||0; $('k-losses').textContent=x.losses||0; $('k-blocks').textContent=x.blocks||0;
-  // v0.45: mark manual trades on the target page (the calendar cell advertises "✋ N")
+  // v0.45: mark manual trades on the target page (the calendar cell shows a hand sign and the count)
   const mk=$('k-manual'); if(mk){ mk.textContent=x.manual||0; mk.style.color=(x.manual||0)?'var(--amber)':'var(--txt3)'; }
 
   const rr=x.rules||[];

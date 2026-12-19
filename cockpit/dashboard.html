@@ -814,9 +814,72 @@
   .tbars{display:flex;align-items:flex-end;gap:3px;height:56px;flex:1;min-width:220px}
   .tb{flex:1;min-width:5px;max-width:22px;border-radius:3px 3px 0 0;background:var(--accent)}
   .eqsvg{width:100%;height:190px;display:block}
+
+  /* ==== v0.90: Sinnbilder ====================================================
+     Eine Groesse, eine Linienstaerke, eine Farbe -- und die Farbe kommt vom
+     Knopf, nicht aus dem Zeichensatz. Darum `currentColor`: der Papierkorb
+     wird WEISS, sobald `.ctool.armed` den Knopf rot einfaerbt -- ohne ein
+     zweites Sinnbild und ohne eine Zeile Javascript. Mit dem Emoji ging das
+     nicht: es blieb grau auf rot und war genau dann am schlechtesten zu
+     lesen, wenn es etwas loeschen wollte.
+     .ic.dirx kippt im RTL mit: ein Pfeil, der "zurueck" meint, zeigt auf
+     Persisch nach rechts. Ein Muelleimer kippt NICHT -- ein Gegenstand hat
+     keine Leserichtung, nur ein Pfeil hat eine. */
+  .spr{position:absolute;width:0;height:0;overflow:hidden}
+  .ic{width:1.15em;height:1.15em;display:inline-block;vertical-align:-.2em;flex:none;
+    fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  [dir="rtl"] .ic.dirx{transform:scaleX(-1)}
+  .tab i .ic{width:17px;height:17px;vertical-align:0}
+  .endday .ic{margin-inline-end:5px}
+  .month .b .ic{width:11px;height:11px;vertical-align:-.1em;margin-inline-end:1px}
+  .mkrow .mb .ic{width:13px;height:13px;vertical-align:-.15em}
+  .stale .ic,.gnote .ic,.tilt .ic{margin-inline-end:3px}
 </style>
 </head>
 <body>
+
+<!-- ==== v0.90: Sinnbilder als Inline-SVG ====================================
+     Vorher standen hier Emoji. Ein Emoji ist kein Sinnbild, sondern eine
+     Schriftart-Lotterie: dasselbe Zeichen ist auf iOS bunt und rund, auf
+     Windows flach und eckig, auf manchem Android gar nicht vorhanden -- und
+     es faerbt sich NICHT mit. Im Dunkelmodus blieb das Muelleimer-Emoji grau
+     auf dunkel, und der rote Papierkorb aus v0.87 konnte nicht rot werden.
+     Ein <symbol> hier, ueberall ein <use> darauf: eine Linienstaerke, eine
+     Groesse, und `currentColor` nimmt die Farbe des Knopfes, in dem es steht.
+     Die Datei bleibt dadurch weiterhin OHNE fremde Abhaengigkeit -- keine
+     Icon-Schriftart, kein CDN, nichts, was beim Laden fehlen koennte.
+     ======================================================================= -->
+<svg class="spr" aria-hidden="true" focusable="false"><defs>
+<symbol id="ic-trade" viewBox="0 0 24 24"><path d="M3 17l5.5-5.5 3.5 3.5L20 6"/><path d="M14.5 6H20v5.5"/></symbol>
+<symbol id="ic-shield" viewBox="0 0 24 24"><path d="M12 3l7 2.5v5.2c0 4.3-2.9 7.9-7 9.3-4.1-1.4-7-5-7-9.3V5.5z"/><path d="M9.2 11.8l2 2 3.6-4"/></symbol>
+<symbol id="ic-market" viewBox="0 0 24 24"><path d="M4 20h16L4 4z"/><path d="M8 20v-2.5M11.5 20v-2.5M15 20v-2.5"/></symbol>
+<symbol id="ic-analysis" viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7.5 20v-6M12 20V10M16.5 20v-4"/></symbol>
+<symbol id="ic-journal" viewBox="0 0 24 24"><path d="M6 3.5h12v17H6a2 2 0 01-2-2V5.5a2 2 0 012-2z"/><path d="M4 17h14"/><path d="M8 7h7"/></symbol>
+<symbol id="ic-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 019.5 4 8.5 8.5 0 1020 14.5z"/></symbol>
+<symbol id="ic-speech" viewBox="0 0 24 24"><path d="M20.5 12.3c0 3.8-3.8 6.9-8.5 6.9-.9 0-1.8-.1-2.7-.3L4.5 20.5l1.4-3.4C4.4 15.9 3.5 14.2 3.5 12.3c0-3.8 3.8-6.9 8.5-6.9s8.5 3.1 8.5 6.9z"/></symbol>
+<symbol id="ic-cap" viewBox="0 0 24 24"><path d="M12 4.2L2.8 8.3 12 12.4l9.2-4.1z"/><path d="M6.6 10.1v4.4c0 1.6 2.4 2.9 5.4 2.9s5.4-1.3 5.4-2.9v-4.4"/><path d="M21.2 8.3v5.1"/></symbol>
+<symbol id="ic-bell" viewBox="0 0 24 24"><path d="M18 9a6 6 0 10-12 0c0 4.8-2 6.3-2 6.3h16S18 13.8 18 9z"/><path d="M10.2 18.6a2 2 0 003.6 0"/></symbol>
+<symbol id="ic-folder" viewBox="0 0 24 24"><path d="M3.5 7.4a2 2 0 012-2h3.1l2 2.6h7.9a2 2 0 012 2v7.6a2 2 0 01-2 2h-13a2 2 0 01-2-2z"/></symbol>
+<symbol id="ic-doc" viewBox="0 0 24 24"><path d="M6.5 3.5h7L19 9v11.5H6.5z"/><path d="M13.5 3.5V9H19"/><path d="M9.5 13h7M9.5 16.5h7"/></symbol>
+<symbol id="ic-bookopen" viewBox="0 0 24 24"><path d="M12 7c-1.6-1.6-4-2.3-7.5-2.3v12.6C8 17.3 10.4 18 12 19.6c1.6-1.6 4-2.3 7.5-2.3V4.7C16 4.7 13.6 5.4 12 7z"/><path d="M12 7v12.6"/></symbol>
+<symbol id="ic-key" viewBox="0 0 24 24"><circle cx="8.2" cy="8.2" r="3.7"/><path d="M10.8 10.8L20 20"/><path d="M17.4 17.4l-1.8 1.8M19.1 15.7l-1.7 1.7"/></symbol>
+<symbol id="ic-trash" viewBox="0 0 24 24"><path d="M4.5 6.5h15"/><path d="M9.3 6.5V4.9c0-.7.6-1.3 1.3-1.3h2.8c.7 0 1.3.6 1.3 1.3v1.6"/><path d="M6.6 6.5l.9 13.1c0 .5.5.9 1 .9h7c.5 0 1-.4 1-.9l.9-13.1"/><path d="M10.4 10v7M13.6 10v7"/></symbol>
+<symbol id="ic-stop" viewBox="0 0 24 24"><path d="M8.7 3.5h6.6l5.2 5.2v6.6l-5.2 5.2H8.7l-5.2-5.2V8.7z"/><path d="M8.6 12h6.8"/></symbol>
+<symbol id="ic-expand" viewBox="0 0 24 24"><path d="M9 3.5H3.5V9M15 3.5h5.5V9M9 20.5H3.5V15M15 20.5h5.5V15"/></symbol>
+<symbol id="ic-toend" viewBox="0 0 24 24"><path d="M3.5 12h11"/><path d="M10.5 7.8l4.2 4.2-4.2 4.2"/><path d="M19 5.2v13.6"/></symbol>
+<symbol id="ic-undo" viewBox="0 0 24 24"><path d="M4.5 9.5h9.2A5.6 5.6 0 0119.3 15a5.6 5.6 0 01-5.6 5.5H8.2"/><path d="M8.6 5L4.1 9.5 8.6 14"/></symbol>
+<symbol id="ic-warn" viewBox="0 0 24 24"><path d="M12 4.2L21 19.4H3z"/><path d="M12 10.2v3.9M12 16.8h.01"/></symbol>
+<symbol id="ic-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5M12 16h.01"/></symbol>
+<symbol id="ic-hand" viewBox="0 0 24 24"><path d="M9 12V5.6a1.4 1.4 0 112.8 0V11"/><path d="M11.8 11V4.8a1.4 1.4 0 112.8 0V11"/><path d="M14.6 11.2V6.6a1.4 1.4 0 112.8 0v7.6c0 3.5-2.6 6.3-5.9 6.3s-5.9-2.8-5.9-6.3v-2.6a1.4 1.4 0 112.8 0V13"/></symbol>
+<symbol id="ic-print" viewBox="0 0 24 24"><path d="M7.5 9.2V3.5h9v5.7"/><path d="M7.5 17.8H5.6A1.6 1.6 0 014 16.2v-5a2 2 0 012-2h12a2 2 0 012 2v5a1.6 1.6 0 01-1.6 1.6h-1.9"/><path d="M7.5 14.2h9v6.3h-9z"/></symbol>
+<symbol id="ic-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.3"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/></symbol>
+<symbol id="ic-check" viewBox="0 0 24 24"><path d="M4.5 12.8l4.8 4.7L19.5 7"/></symbol>
+<symbol id="ic-dots" viewBox="0 0 24 24"><path d="M6.5 12h.01M12 12h.01M17.5 12h.01"/></symbol>
+<symbol id="ic-dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/></symbol>
+<symbol id="ic-up" viewBox="0 0 24 24"><path d="M12 6.5l7 11H5z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="ic-down" viewBox="0 0 24 24"><path d="M12 17.5l-7-11h14z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="ic-flat" viewBox="0 0 24 24"><path d="M5.5 12h13" stroke-width="2.6"/></symbol>
+</defs></svg>
 <div class="wrap">
   <header>
     <span class="logo"><i></i><i></i><i></i></span>
@@ -832,46 +895,46 @@
     <select id="langSel" class="hbtn" data-i18n-title="header.btn.lang.title" title="Sprache / Language / زبان" style="cursor:pointer">
       <option value="de">DE</option><option value="en">EN</option><option value="fa">فا</option>
     </select>
-    <button id="themeBtn" class="hbtn" data-i18n-title="header.btn.theme.title" title="Hell/Dunkel umschalten">🌙</button>
+    <button id="themeBtn" class="hbtn" data-i18n-title="header.btn.theme.title" title="Hell/Dunkel umschalten"><svg class="ic" aria-hidden="true"><use href="#ic-moon"/></svg></button>
     <!-- v0.83: Erklaerungstexte aus. Blendet NUR stehenden Erklaerungstext aus,
          niemals eine Warnung oder einen Zustand -- siehe body.pro im Stilblock. -->
     <button id="proBtn" class="hbtn" type="button" aria-pressed="false"
             data-i18n-title="header.btn.pro.title"
-            title="Erklärungstexte ein- oder ausblenden">💬</button>
-    <button id="notifBtn" class="hbtn" data-i18n-title="header.btn.notif.title" title="Benachrichtigungen (Cooldown vorbei, Sperre, Ziel erreicht)">🔔</button>
-    <button id="tradesBtn" class="hbtn" data-i18n-title="header.btn.trades.title" title="Trade-Akte: Einzelheiten, SL/TP-Chronik und Screenshots je Trade">📁</button>
+            title="Erklärungstexte ein- oder ausblenden"><svg class="ic" aria-hidden="true"><use href="#ic-speech"/></svg></button>
+    <button id="notifBtn" class="hbtn" data-i18n-title="header.btn.notif.title" title="Benachrichtigungen (Cooldown vorbei, Sperre, Ziel erreicht)"><svg class="ic" aria-hidden="true"><use href="#ic-bell"/></svg></button>
+    <button id="tradesBtn" class="hbtn" data-i18n-title="header.btn.trades.title" title="Trade-Akte: Einzelheiten, SL/TP-Chronik und Screenshots je Trade"><svg class="ic" aria-hidden="true"><use href="#ic-folder"/></svg></button>
     <!-- v0.73-fix: stand englisch in der deutschen Oberflaeche, obwohl
          header.btn.report.title auf Deutsch in der Tabelle liegt. -->
-    <button id="reportBtn" class="hbtn" data-i18n-title="header.btn.report.title" title="Wochen-Report öffnen (druckbar)">📄</button>
+    <button id="reportBtn" class="hbtn" data-i18n-title="header.btn.report.title" title="Wochen-Report öffnen (druckbar)"><svg class="ic" aria-hidden="true"><use href="#ic-doc"/></svg></button>
     <!-- v0.74: Die Regeln in einfacher Sprache. Bewusst ein Link und keine
          Schaltflaeche: die Seite muss auch erreichbar sein, wenn das
          Dashboard-Skript nicht laeuft - wer wissen will, was das Werkzeug
          mit seinem Geld tut, soll das nicht von einem Skript abhaengig
          lesen muessen. -->
     <a id="rulesBtn" class="hbtn" href="/regeln.html" style="text-decoration:none"
-       data-i18n-title="header.btn.rules.title" title="Die Regeln in einfacher Sprache">📖</a>
+       data-i18n-title="header.btn.rules.title" title="Die Regeln in einfacher Sprache"><svg class="ic" aria-hidden="true"><use href="#ic-bookopen"/></svg></a>
     <!-- v0.72: Zugang verwalten. Bewusst ein Link und keine Schaltflaeche: die Seite liegt
          serverseitig und muss auch erreichbar sein, wenn das Dashboard-Skript nicht laeuft. -->
     <a id="pwBtn" class="hbtn" href="/passwort" style="text-decoration:none"
-       data-i18n-title="header.btn.pw.title" title="Passwort setzen, ändern oder prüfen">🔑</a>
+       data-i18n-title="header.btn.pw.title" title="Passwort setzen, ändern oder prüfen"><svg class="ic" aria-hidden="true"><use href="#ic-key"/></svg></a>
     </div>
     <select id="acctSel" class="chip" style="display:none;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:8px;padding:4px 8px;font:inherit"></select>
-    <button id="acctDel" class="hbtn" style="display:none" data-i18n-title="header.btn.acctDel.title" title="Dieses Konto aus der Liste entfernen — nur wenn es keine Daten mehr liefert">🗑</button>
+    <button id="acctDel" class="hbtn" style="display:none" data-i18n-title="header.btn.acctDel.title" title="Dieses Konto aus der Liste entfernen — nur wenn es keine Daten mehr liefert"><svg class="ic" aria-hidden="true"><use href="#ic-trash"/></svg></button>
     <span id="chip" class="chip">—</span>
     <div class="eq"><div class="l" data-i18n="header.equity.label">KAPITAL</div><div class="v" id="equity">—</div></div>
     <button id="moreBtn" class="hbtn" type="button" aria-expanded="false"
-            data-i18n-title="header.btn.more.title" title="Weitere Schalter">&#8943;</button>
+            data-i18n-title="header.btn.more.title" title="Weitere Schalter"><svg class="ic" aria-hidden="true"><use href="#ic-dots"/></svg></button>
   </header>
 
   <!-- v0.80: Die Reiter stehen VOR Banner, Kippschutz und Sperr-Monitor -- die drei
        bleiben auf jedem Reiter sichtbar, weil eine Warnung nicht davon abhaengen darf,
        wo man gerade hinschaut. -->
   <nav class="tabs" id="tabs" role="tablist">
-    <button class="tab" type="button" data-tab="trade" role="tab" aria-selected="false"><i aria-hidden="true">&#128200;</i><span data-i18n="tab.trade">Traden</span></button>
-    <button class="tab" type="button" data-tab="overview" role="tab" aria-selected="false"><i aria-hidden="true">&#128737;</i><span data-i18n="tab.overview">&Uuml;berblick</span></button>
-    <button class="tab" type="button" data-tab="market" role="tab" aria-selected="false"><i aria-hidden="true">&#128208;</i><span data-i18n="tab.market">Markt</span></button>
-    <button class="tab" type="button" data-tab="analysis" role="tab" aria-selected="false"><i aria-hidden="true">&#128202;</i><span data-i18n="tab.analysis">Analyse</span></button>
-    <button class="tab" type="button" data-tab="journal" role="tab" aria-selected="false"><i aria-hidden="true">&#128211;</i><span data-i18n="tab.journal">Journal</span></button>
+    <button class="tab" type="button" data-tab="trade" role="tab" aria-selected="false"><i aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#ic-trade"/></svg></i><span data-i18n="tab.trade">Traden</span></button>
+    <button class="tab" type="button" data-tab="overview" role="tab" aria-selected="false"><i aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#ic-shield"/></svg></i><span data-i18n="tab.overview">&Uuml;berblick</span></button>
+    <button class="tab" type="button" data-tab="market" role="tab" aria-selected="false"><i aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#ic-market"/></svg></i><span data-i18n="tab.market">Markt</span></button>
+    <button class="tab" type="button" data-tab="analysis" role="tab" aria-selected="false"><i aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#ic-analysis"/></svg></i><span data-i18n="tab.analysis">Analyse</span></button>
+    <button class="tab" type="button" data-tab="journal" role="tab" aria-selected="false"><i aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#ic-journal"/></svg></i><span data-i18n="tab.journal">Journal</span></button>
   </nav>
 
   <div id="banner" style="display:none" class="banner"></div>
@@ -915,7 +978,7 @@
     <div class="card" style="padding:18px">
       <div class="gauges" id="gauges"></div>
       <div class="gact">
-        <button id="enddayBtn" class="endday">🛑 Tag beenden</button>
+        <button id="enddayBtn" class="endday" data-i18n="btn.endday"><svg class="ic" aria-hidden="true"><use href="#ic-stop"/></svg>Tag beenden</button>
         <span class="gnote" data-i18n="note.selflock">Freiwillige Selbstsperre bis Server-Mitternacht — nicht ruecknehmbar (nur Verschaerfung).</span>
       </div>
     </div>
@@ -943,7 +1006,7 @@
                   title="Restzeit bis zum Schluss der laufenden Kerze">&mdash;</span>
             <span class="csrc" id="cSrc">&mdash;</span>
             <button class="ctool" id="cFull" type="button" aria-pressed="false"
-                    data-i18n-title="chart.full.title" title="Vollbild">&#9974;</button>
+                    data-i18n-title="chart.full.title" title="Vollbild"><svg class="ic" aria-hidden="true"><use href="#ic-expand"/></svg></button>
           </div>
           <div class="ctfs" id="cTfs"></div>
         </div>
@@ -957,7 +1020,7 @@
           <!-- v0.84: nur sichtbar, wenn der Chart geschoben wurde. -->
           <button class="cnow" id="cNow" type="button" style="display:none"
                   data-i18n-title="chart.now.title"
-                  title="Zur&uuml;ck zur laufenden Kerze">&#8677;</button>
+                  title="Zur&uuml;ck zur laufenden Kerze"><svg class="ic dirx" aria-hidden="true"><use href="#ic-toend"/></svg></button>
           <!-- v0.86: nur sichtbar, wenn die Preisskala von Hand gezogen wurde. -->
           <button class="cauto" id="cAuto" type="button" style="display:none"
                   data-i18n-title="chart.auto.title"
@@ -1261,7 +1324,7 @@ function meter(id,name,ex,cur,lim,unit,opts){
 function progress(id,name,ex,cur,lim,unit,done){
   const f=lim>0?clamp(cur/lim):0; const status=done?t('progress.status.done'):cur<0?t('progress.status.negative'):t('progress.status.running');
   return `<div class="rc"><div class="top"><span class="rid">${id}</span><span class="rn">${name}</span>
-    <span class="rs ${done?'g':'b'}">${status}</span></div><div class="ex">${ex}</div>
+    <span class="rs ${done?'g':'b'}">${status}${done?' '+SVG('check'):''}</span></div><div class="ex">${ex}</div>
     <div class="val ${done?'g':'b'}"><b>${cur>=0?'+':''}${de(cur)}${unit}</b><span class="lim"> / +${de(lim)}${unit}</span></div>
     <div class="bar"><i class="${done?'bg-g':'bg-b'}" style="width:${cur<0?0:f*100}%"></i></div></div>`;
 }
@@ -1364,7 +1427,7 @@ function renderCoach(a){
   $('hero').innerHTML=`<div><div class="lab">${esc(t('hero.discipline'))}</div><div class="big">${pct}%</div>
       <div class="dg"><i style="width:${Math.max(2,pct)}%"></i></div></div>
     <div class="sub"><b>${esc(t('hero.sub.fills',{fills:d.fills,attempts:d.attempts}))}</b> ${esc(t('hero.sub.blocks',{blocks:d.blocks}))}${pct>0&&pct<30?' '+esc(t('hero.sub.lowDiscipline')):'.'}
-      ${(tot.manualN||0)?`<div style="color:var(--amber);margin-top:4px">${esc(t('hero.manualNote',{0:tot.manualN,1:eur(tot.manualNet||0)}))}</div>`:''}</div>
+      ${(tot.manualN||0)?`<div style="color:var(--amber);margin-top:4px">${SVG('hand')} ${esc(t('hero.manualNote',{0:tot.manualN,1:eur(tot.manualNet||0)}))}</div>`:''}</div>
     <div class="net"><div class="lab">${esc(t('hero.netTotal'))}</div><div class="v ${(tot.netTotal||0)>=0?'net-pos':'net-neg'}">${eur(tot.netTotal||0)}</div>
       <div class="lab" style="margin-top:4px">${esc(t('hero.tradesDays',{0:tot.tradesTotal||0,1:tot.days||0}))}</div></div>`;
 
@@ -1450,8 +1513,8 @@ function renderCalendar(a){
       if(!info){ cells+=`<div class="cell flat${wknd}" onclick="openDay('${key}')"><div class="d">${d}</div></div>`; continue; }
       const cls=info.net>0.005?'pos':info.net<-0.005?'neg':'flat';
       const nt=info.closes? (info.net>=0?'+':'−')+de(Math.abs(info.net),0)+'€' : '';
-      const bb=info.blocks? `<div class="b">⚠ ${info.blocks}</div>`:'';
-      const mm2=info.manual? `<div class="b" style="color:var(--amber)" title="${esc(t('calendar.manual.title',{n:info.manual}))}">✋ ${info.manual}</div>`:'';   // v0.44
+      const bb=info.blocks? `<div class="b">${SVG('warn')} ${info.blocks}</div>`:'';
+      const mm2=info.manual? `<div class="b" style="color:var(--amber)" title="${esc(t('calendar.manual.title',{n:info.manual}))}">${SVG('hand')} ${info.manual}</div>`:'';   // v0.44
       cells+=`<div class="cell act ${cls}${wknd}" onclick="openDay('${key}')"><div class="d">${d}</div>
         <div class="n">${nt}</div>${bb}${mm2}</div>`;
     }
@@ -1506,7 +1569,7 @@ let failStreak=0; const FAIL_LIMIT=3;
 function showOffline(){
   const bn=$('banner'); bn.style.display='block'; bn.className='banner red';
   bn.textContent=t('banner.offline');
-  $('stand').innerHTML=`<span class="off">●</span> ${esc(t('foot.serverOffline'))}`;
+  $('stand').innerHTML=`<span class="off">${SVG('dot')}</span> ${esc(t('foot.serverOffline'))}`;
 }
 function fetchFail(){ if(++failStreak>=FAIL_LIMIT) showOffline(); }
 // v0.38: multi-account — the selection stays stored in the browser; all queries run with ?acct=
@@ -1911,11 +1974,18 @@ function mkPick(){
       +esc(sy)+'</button>'; }).join('');
   if(box.dataset.h!==h){ box.innerHTML=h; box.dataset.h=h; }
 }
+// v0.90: Ein Sinnbild aus dem Vorrat oben. Der Name kommt IMMER aus dem Code,
+//   nie aus Daten -- darum ist hier kein esc() noetig und auch keines moeglich:
+//   es gibt keinen Weg, von aussen etwas in diesen String zu bekommen.
+function SVG(name,cls){
+  return '<svg class="ic'+(cls?' '+cls:'')+'" aria-hidden="true"><use href="#ic-'+name+'"/></svg>';
+}
+
 function mkBias(b){
-  if(b===1)  return {c:'up',x:'\u25b2'};
-  if(b===-1) return {c:'dn',x:'\u25bc'};
-  if(b===9)  return {c:'wt',x:'\u2026'};
-  return {c:'fl',x:'\u2013'};
+  if(b===1)  return {c:'up',x:SVG('up')};
+  if(b===-1) return {c:'dn',x:SVG('down')};
+  if(b===9)  return {c:'wt',x:SVG('dots')};
+  return {c:'fl',x:SVG('flat')};
 }
 function mkRow(sym,rows){
   let cells='';
@@ -2669,7 +2739,7 @@ function renderChallenge(s){
              "1,81%-10%/" auf dem Schirm - wer das liest, haelt das ZIEL fuer
              das Erreichte und die Challenge fuer bestanden. -->
         <div class="num" style="font:700 26px/1.2 var(--mono);color:${col}">${profPct>=0?'+':''}${de(profPct)}% <span style="font-size:15px;color:var(--txt3)">/ ${de(CH_T,0)}%</span></div></div>
-      <div class="gnote">${done?esc(t('challenge.done')):esc(t('challenge.remaining',{0:money(Math.max(0,remEur),CCY)}))}
+      <div class="gnote">${done?SVG('target')+' '+esc(t('challenge.done')):esc(t('challenge.remaining',{0:money(Math.max(0,remEur),CCY)}))}
         · ${esc(t('challenge.tradingDays'))} <b>${days}</b>${days<4?' '+esc(t('challenge.ftmoMin')):''}
         ${proj?esc(t('challenge.projection',{0:money(avg,CCY),1:proj})):''}</div>
       <span style="margin-left:auto">${esc(t('challenge.targetLabel'))}
@@ -2695,7 +2765,7 @@ function renderAcctGrid(list){
     const dayRem=(a.dayBase>0&&a.dailyLimit>0)?a.equity-a.dayBase*(1-a.dailyLimit/100):null;
     return `<div class="acard ${String(a.account)===cur?'sel':''}" onclick="pickAcct('${String(a.account).replace(/\D/g,'')}')">
       <div style="display:flex;align-items:center;gap:8px"><span class="an">${esc(t('acct.option',{0:a.account}))}</span>
-        <span style="margin-left:auto;font-size:11px;color:${live?colr:'var(--txt3)'}">● ${live?esc(a.status||''):esc(t('acct.card.offline'))}</span></div>
+        <span style="margin-left:auto;font-size:11px;color:${live?colr:'var(--txt3)'}">${SVG('dot')} ${live?esc(a.status||''):esc(t('acct.card.offline'))}</span></div>
       <div class="ae">${typeof a.equity==='number'?money(a.equity,a.ccy):'—'}</div>
       <div class="as">${esc(a.profile||'')}${dayRem!=null?esc(t('acct.card.buffer',{0:money(Math.max(0,dayRem),a.ccy)})):''}</div></div>`;
   }).join('');
@@ -2714,7 +2784,7 @@ function renderTilt(rows){
   for(const r of rows){ const ts=parseSrv(r.time); if(ts>newest) newest=ts; }
   const n=rows.filter(r=>String(r.event||'').trim().toUpperCase()==='BLOCKED'&&newest-parseSrv(r.time)<=10*60*1000).length;   // v0.39-fix: same normalization as in the journal
   const el=$('tilt');
-  if(n>=4){ el.style.display='block'; el.textContent=t('tilt.msg',{n:n}); }
+  if(n>=4){ el.style.display='block'; el.innerHTML=SVG('alert')+' '+esc(t('tilt.msg',{n:n})); }
   else el.style.display='none';
 }
 
@@ -3810,7 +3880,7 @@ function chMirror(){
     document.body.classList.toggle('pro',on);
     b.classList.toggle('on',on);
     b.setAttribute('aria-pressed',on?'true':'false');
-    b.textContent=on?'\ud83c\udf93':'\ud83d\udcac';
+    b.innerHTML=SVG(on?'cap':'speech');
     // v0.87: Derselbe Zustand, zweiter Knopf. Der im Chart traegt Worte statt eines
     //   Sinnbilds und sagt, was der naechste Druck TUT -- nicht, wie es gerade steht.
     const c=$('cPro');
@@ -3960,9 +4030,9 @@ function chTool(k){
     }).join('')
     +'<span class="sp"></span>'
     +'<button type="button" class="ctool" id="cUndo" data-i18n-title="chart.tool.undo.title"'
-    +' title="'+esc(t('chart.tool.undo.title'))+'">\u21b6</button>'
+    +' title="'+esc(t('chart.tool.undo.title'))+'">'+SVG('undo','dirx')+'</button>'
     +'<button type="button" class="ctool" id="cClear" data-i18n-title="chart.tool.clear.title"'
-    +' title="'+esc(t('chart.tool.clear.title'))+'">\ud83d\uddd1</button>';
+    +' title="'+esc(t('chart.tool.clear.title'))+'">'+SVG('trash')+'</button>';
   box.addEventListener('click',function(ev){
     const b=ev.target.closest('button'); if(!b) return;
     if(b.dataset.tool){ chTool(b.dataset.tool); return; }
@@ -4035,7 +4105,7 @@ async function tick(){
     //   und genau daneben steht die Portwarnung, die man NICHT ueberlesen darf.
     //   location.host ist das, was der Browser wirklich angesprochen hat.
     const portTx=esc(location.host||('localhost:'+srvPort))+(mism
-      ? ` <span class="stale" title="The EA panel button opens localhost:${esc(j.state.port)} — nothing is running there. Set InpCockpitPort to ${esc(srvPort)}.">⚠ EA input ${esc(j.state.port)}</span>`
+      ? ` <span class="stale" title="The EA panel button opens localhost:${esc(j.state.port)} — nothing is running there. Set InpCockpitPort to ${esc(srvPort)}.">${SVG('warn')} EA input ${esc(j.state.port)}</span>`
       : '');
     // v0.73-fix: Die Fusszeile wurde inline gebaut und stand darum in JEDER
     //   Sprache auf Deutsch, waehrend foot.status uebersetzt in der Tabelle lag
@@ -4043,7 +4113,7 @@ async function tick(){
     // v0.75: Cockpit-Version mit in die Fusszeile. Sie kommt NICHT aus j.state (das schreibt
     //   der EA), sondern als j.srv direkt vom Server — darum steht sie auch dann noch da,
     //   wenn der EA laengst nichts mehr liefert und j.state.v auf '?' faellt.
-    st.innerHTML=`<span class="${cls}">●</span> ${t('foot.status',{0:ltr(esc(j.state.srvtime)),1:txt,2:esc(j.state.v||'?'),3:esc(j.state.profile),4:esc(j.srv||'?')})}${j.state.funded?' (FUNDED)':''} · ${portTx}`;
+    st.innerHTML=`<span class="${cls}">${SVG('dot')}</span> ${t('foot.status',{0:ltr(esc(j.state.srvtime)),1:txt,2:esc(j.state.v||'?'),3:esc(j.state.profile),4:esc(j.srv||'?')})}${j.state.funded?' (FUNDED)':''} · ${portTx}`;
   }catch(e){ fetchFail(); }
   if(ok) failStreak=0;
   try{ const jr=await (await fetch('/journal'+AQ())).json(); renderJournal(jr); renderTilt(jr); }catch(e){ fetchFail(); }
