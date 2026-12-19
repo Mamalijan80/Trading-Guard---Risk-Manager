@@ -432,8 +432,19 @@
   /* Eine vom Cockpit mitgeschriebene Kerze kennt nur Geld-Kurse im 5-s-Raster. Sie ist
      etwas anderes als eine Broker-Kerze und wird darum auch anders eingefaerbt. */
   .csrc.rec{color:var(--amber);border-color:var(--amber)}
-  .cwrap{position:relative;height:270px;touch-action:pan-y;cursor:crosshair}
+  /* v0.84: touch-action none statt pan-y. Der Finger gehoert jetzt dem Chart -- er
+     schiebt, zoomt und zeichnet darauf. Die Seite scrollt ueberall sonst weiter; so
+     haelt es jedes Chartprogramm, und ohne das waere Schieben am Telefon unmoeglich. */
+  .cwrap{position:relative;height:270px;touch-action:none;cursor:crosshair}
   .cwrap canvas{display:block;width:100%;height:100%}
+  /* Der Rueckweg an den lebenden Rand. Schwebt ueber dem Chart und sitzt NICHT in der
+     Werkzeugleiste: die ist am Telefon auf das Pixel voll, ein achter Knopf haette sie
+     in eine zweite Reihe gebrochen. Rechts bleibt die Preisachse frei. */
+  .cnow{position:absolute;right:62px;bottom:21px;z-index:2;cursor:pointer;
+    border:1px solid var(--line);background:var(--card);color:var(--txt2);
+    border-radius:8px;padding:6px 9px;font:700 12px/1 var(--mono);
+    box-shadow:var(--shadow);-webkit-tap-highlight-color:transparent}
+  .cnow:hover{background:var(--accent);border-color:var(--accent);color:#fff}
   .cmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
     text-align:center;padding:18px;font-size:12.5px;color:var(--txt3);pointer-events:none}
   .cfoot{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;padding:7px 10px;
@@ -516,7 +527,7 @@
      waere das die halbe Aussage -- also als eigene Zeile und umbrechend. */
   .cfoot .hint.tool{color:var(--warn);font-weight:650;white-space:normal;
     flex-basis:100%;margin-left:0;text-align:left}
-  body.cdraw .cwrap{touch-action:none}
+
   .hbtn.on{background:var(--accent);border-color:var(--accent);color:#fff}
   /* Diese Medienregel steht mit Absicht HINTER den Grundregeln von .ctool. Lag sie
      im alten Chart-Block weiter oben, gewann bei gleicher Spezifitaet die spaetere
@@ -846,6 +857,10 @@
         <div class="cwrap" id="cWrap">
           <canvas id="cCan"></canvas>
           <div class="cmsg" id="cMsg" data-i18n="chart.wait">warte auf Kerzen &hellip;</div>
+          <!-- v0.84: nur sichtbar, wenn der Chart geschoben wurde. -->
+          <button class="cnow" id="cNow" type="button" style="display:none"
+                  data-i18n-title="chart.now.title"
+                  title="Zur&uuml;ck zur laufenden Kerze">&#8677;</button>
         </div>
         <div class="cfoot">
           <span id="cOhlc">&mdash;</span>
@@ -2561,7 +2576,7 @@ if(CTFS.indexOf(CH.tf)<0) CH.tf='M15';
     const tf=b.dataset.tf; if(!tf||tf===CH.tf) return;
     CH.tf=tf; try{ localStorage.setItem('mamalTf',tf); }catch(e){}
     box.querySelectorAll('.ctf').forEach(x=>x.classList.toggle('on',x.dataset.tf===tf));
-    clearTimeout(CH.qt); CH.quick=0;
+    clearTimeout(CH.qt); CH.quick=0; CH.view.tR=null;   // v0.84: neuer Takt, neuer Rand
     CH.bars=[]; CH.err=''; CH.cross=null; CH.loading=false; chPaint(); chLoad(true);
   });
 })();
@@ -2600,7 +2615,7 @@ async function chLoad(force){
   const sym=sel.value, tf=CH.tf;
   try{
     const j=await (await fetch('/series'+AQ('sym='+encodeURIComponent(sym)
-                                           +'&tf='+encodeURIComponent(tf)+'&n=200'))).json();
+                                           +'&tf='+encodeURIComponent(tf)+'&n='+CH.want))).json();
     if(j&&j.error==='auth'){ location.href='/login'; return; }
     CH.at=Date.now();
     // Zwischendurch umgeschaltet? Dann gehoert diese Antwort zu einer anderen Frage.
@@ -2643,6 +2658,9 @@ function chPaint(){
   chCd();                                          // v0.83: Restzeit der Kerze
   chMirror();                                      // v0.83: Vollbild-Knoepfe
   chHint();                                        // v0.84: Werkzeug-Hinweis
+  // Der Rueckweg erscheint nur, wenn man ihn braucht -- steht der Chart am lebenden
+  //   Rand, waere er ein Knopf ohne Wirkung.
+  const nb=$('cNow'); if(nb) nb.style.display=(CH.view.tR==null)?'none':'';
   const msg=$('cMsg');
   if(msg){
     let m='';
@@ -2667,6 +2685,10 @@ function chDraw(){
   g.clearRect(0,0,w,h);
   CH.geo=null;
   const bars=CH.bars; if(bars.length<2){ chOhlc(null,null); return; }
+  // v0.84: gezeichnet wird der AUSSCHNITT, nicht die ganze gelieferte Reihe.
+  const WIN=chWin(), i0=WIN.i0, nSl=WIN.n, L=bars.length;
+  const iA=Math.max(0,i0), iB=Math.min(L-1,i0+nSl-1);
+  if(iB<iA){ chOhlc(null,null); return; }
 
   const cs=getComputedStyle(document.documentElement);
   const V=n=>(cs.getPropertyValue(n)||'').trim();
@@ -2687,7 +2709,7 @@ function chDraw(){
   const pos=(LASTSTATE&&Array.isArray(LASTSTATE.pos))
             ?LASTSTATE.pos.filter(o=>o&&o.sym===sy):[];
   let lo=Infinity, hi=-Infinity;
-  for(let i=0;i<bars.length;i++){ const b=bars[i];
+  for(let i=iA;i<=iB;i++){ const b=bars[i];          // v0.84: nur die sichtbaren
     if(b[3]<lo) lo=b[3]; if(b[2]>hi) hi=b[2]; }
   if(px){ if(px.bid<lo) lo=px.bid; if(px.bid>hi) hi=px.bid; }
   if(!(hi>lo)) hi=lo+(lo?Math.abs(lo)*1e-4:1);
@@ -2727,10 +2749,11 @@ function chDraw(){
     g.fillStyle=cTx; g.textAlign='left'; g.fillText(fx(v),PL+iw+5,y);
   }
 
-  const cw=iw/bars.length, bw=Math.max(1,Math.min(15,cw*0.7));
-  CH.geo.cw=cw;   // v0.84: die Zeichenwerkzeuge rechnen x <-> Kerze damit
-  for(let i=0;i<bars.length;i++){
-    const b=bars[i], x=Math.round(PL+cw*(i+0.5))+0.5;
+  const cw=iw/nSl, bw=Math.max(1,Math.min(15,cw*0.7));
+  CH.geo.cw=cw; CH.geo.i0=i0; CH.geo.n=nSl;   // Zeichenwerkzeuge und Gesten rechnen damit
+  const X=i=>PL+cw*(i-i0+0.5);
+  for(let i=iA;i<=iB;i++){
+    const b=bars[i], x=Math.round(X(i))+0.5;
     const col=(b[4]>=b[1])?cUp:cDn;
     g.strokeStyle=col; g.fillStyle=col; g.lineWidth=1;
     g.beginPath(); g.moveTo(x,Y(b[2])); g.lineTo(x,Y(b[3])); g.stroke();
@@ -2745,10 +2768,10 @@ function chDraw(){
   const off=(CH.src==='ea')?CH.tzoff*1000:0;
   const p2=n=>(n<10?'0':'')+n;
   const dayLab=(CH.tf==='H4'||CH.tf==='H1');
-  const every=Math.max(1,Math.floor(bars.length/Math.max(2,Math.min(6,Math.floor(iw/68)))));
+  const every=Math.max(1,Math.floor(nSl/Math.max(2,Math.min(6,Math.floor(iw/68)))));
   g.fillStyle=cTx; g.textAlign='center'; g.font='600 9.5px '+MONO;
-  for(let i=bars.length-1;i>=0;i-=every){
-    const x=PL+cw*(i+0.5);
+  for(let i=iB;i>=iA;i-=every){
+    const x=X(i);
     if(x<14||x>PL+iw-10) continue;
     const d=new Date(bars[i][0]+off);
     g.fillText(dayLab?(p2(d.getUTCDate())+'.'+p2(d.getUTCMonth()+1)+'.')
@@ -2769,15 +2792,11 @@ function chDraw(){
   //   haengt, liegen immer obenauf.
   // Parameter heisst ts und NICHT t: t() ist die Uebersetzungsfunktion, und sie hier
   //   zu verdecken waere genau die Art Fehler, die erst in einer anderen Sprache auffaellt.
-  function tX(ts){
-    // Naechstgelegene Kerze statt linearer Zeitrechnung: zwischen Freitag und
-    //   Montag liegen Stunden ohne Kerzen, und linear gerechnet wanderte jedes
-    //   Rechteck ueber das Wochenende.
-    let best=0, bd=Infinity;
-    for(let i=0;i<bars.length;i++){ const d=Math.abs(bars[i][0]-ts);
-      if(d<bd){ bd=d; best=i; } }
-    return PL+cw*(best+0.5);
-  }
+  // Naechstgelegene Kerze statt linearer Zeitrechnung: zwischen Freitag und Montag
+  //   liegen Stunden ohne Kerzen, und linear gerechnet wanderte jedes Rechteck ueber
+  //   das Wochenende. Jenseits der letzten Kerze rechnet chIdxAt() weiter, damit eine
+  //   Marke rechts neben dem Markt liegen kann.
+  function tX(ts){ return X(chIdxAt(ts)); }
   function shape(d,prev){
     const x1=tX(d.t1), x2=tX(d.t2), y1=Y(d.p1), y2=Y(d.p2);
     const cD=V('--txt2')||'#6e6e73';
@@ -2908,16 +2927,28 @@ function chDraw(){
   if(tpv) hline(tpv.px,cUp,t('chart.lab.tpPlan',{rr:de(tpv.rr,1)}),[7,5]);
 
   // Fadenkreuz
-  let readBar=bars[bars.length-1], readPx=null;
+  let readBar=bars[iB], readPx=null;
   if(CH.cross){
-    const i=Math.max(0,Math.min(bars.length-1,Math.floor((CH.cross.x-PL)/cw)));
+    const i=Math.max(iA,Math.min(iB,i0+Math.floor((CH.cross.x-PL)/cw)));
     readBar=bars[i];
-    const x=Math.round(PL+cw*(i+0.5))+0.5;
+    const x=Math.round(X(i))+0.5;
     const cy=Math.max(PT,Math.min(PT+ih,CH.cross.y));
     g.save(); g.strokeStyle=cTx; g.lineWidth=1; g.setLineDash([3,3]);
     g.beginPath(); g.moveTo(x,PT); g.lineTo(x,PT+ih); g.stroke();
     g.beginPath(); g.moveTo(PL,Math.round(cy)+0.5); g.lineTo(PL+iw,Math.round(cy)+0.5); g.stroke();
     g.restore();
+    // v0.84: Zeitmarke auf der Zeitachse. Ohne sie nennt das Fadenkreuz einen Preis,
+    //   aber keinen Zeitpunkt -- und auf einem geschobenen Chart weiss man dann nicht
+    //   mehr, welchen Tag man gerade ansieht.
+    { const d2=new Date(bars[i][0]+off), q2=v=>(v<10?'0':'')+v;
+      const tt=((CH.tf==='H1'||CH.tf==='H4')
+                ?(q2(d2.getUTCDate())+'.'+q2(d2.getUTCMonth()+1)+'. '):'')
+               +q2(d2.getUTCHours())+':'+q2(d2.getUTCMinutes());
+      g.font='700 9.5px '+MONO; g.textAlign='center'; g.textBaseline='middle';
+      const tw=g.measureText(tt).width+8;
+      const tc=Math.max(PL+tw/2,Math.min(PL+iw-tw/2,x));
+      g.fillStyle=cTx; g.fillRect(tc-tw/2,h-PB+1,tw,PB-2);
+      g.fillStyle=cCd; g.fillText(tt,tc,h-PB/2+1); }
     readPx=lo+(1-(cy-PT)/ih)*span;
     const tx=fx(readPx);
     g.font='700 10px '+MONO; g.textAlign='left'; g.textBaseline='middle';
@@ -2976,61 +3007,127 @@ function chTapSL(p){
 
 (function(){
   const wrap=$('cWrap'); if(!wrap) return;
-  let down=null, moved=false;
+  // ==== v0.84: Gesten ================================================================
+  // So, wie man es von einem Chart erwartet -- mit EINER Abweichung, die hier zaehlt:
+  //   ein Tipp setzt den Stop-Preis. Das darf kein Versehen werden. Darum setzt nur ein
+  //   Tipp OHNE Bewegung und OHNE Halten; ein Ziehen schiebt, ein langes Halten zeigt
+  //   das Fadenkreuz, zwei Finger zoomen. Mit aktivem Zeichenwerkzeug zeichnet das
+  //   Ziehen und der Tipp tut gar nichts.
+  //
+  //   Absichtlich NICHT eingebaut: Doppeltipp als Rueckweg zum Jetzt. Der erste Tipp
+  //   haette dabei schon einen Stop gesetzt -- eine Geste mit stiller Nebenwirkung auf
+  //   eine Zahl, mit der gleich eine Order abgesetzt wird. Dafuer gibt es den Knopf.
+  let mode='';                 // '' | 'pan' | 'cross' | 'draw' | 'pinch'
+  let st=null, pin=null, hold=0;
+
   function at(ev){
     const r=wrap.getBoundingClientRect();
-    const p=(ev.touches&&ev.touches[0])||(ev.changedTouches&&ev.changedTouches[0])||ev;
-    return {x:p.clientX-r.left,y:p.clientY-r.top};
+    const q=(ev.touches&&ev.touches[0])||(ev.changedTouches&&ev.changedTouches[0])||ev;
+    return {x:q.clientX-r.left,y:q.clientY-r.top};
   }
-  function start(ev){
-    down=at(ev); moved=false; CH.cross=down;
-    // v0.84: mit Werkzeug beginnt hier eine Zeichnung statt eines Fadenkreuzes.
-    if(CH.tool!=='cross'){ const q=chPt(down);
-      CH.draw=q?{k:CH.tool,t1:q.t,p1:q.p,t2:null,p2:null}:null; }
+  function spread(ev){
+    const a2=ev.touches[0], b2=ev.touches[1];
+    return Math.sqrt(Math.pow(a2.clientX-b2.clientX,2)+Math.pow(a2.clientY-b2.clientY,2));
+  }
+  function midX(ev){
+    const r=wrap.getBoundingClientRect();
+    return (ev.touches[0].clientX+ev.touches[1].clientX)/2-r.left;
+  }
+  // Geschoben wird immer gegen den Stand bei GESTENBEGINN. Gegen den laufenden gerechnet
+  //   summierten sich Rundungsfehler, und der Chart driftete unter dem Finger weg.
+  function panBy(dx){
+    const g0=CH.geo; if(!g0||!(g0.cw>0)||!st) return;
+    CH.view.tR=chTimeAt(st.iR-Math.round(dx/g0.cw));
     chPaint();
   }
-  function move(ev){
-    const p=at(ev);
-    if(down&&(Math.abs(p.x-down.x)>7||Math.abs(p.y-down.y)>7)) moved=true;
-    CH.cross=p;
-    if(down&&CH.draw){ const q=chPt(p); if(q){ CH.draw.t2=q.t; CH.draw.p2=q.p; } }
+  function begin(p,touch){
+    st={p:p,iR:(CH.view.tR==null?Math.max(0,CH.bars.length-1):chIdxAt(CH.view.tR))};
+    if(CH.tool!=='cross'){
+      const q=chPt(p);
+      CH.draw=q?{k:CH.tool,t1:q.t,p1:q.p,t2:null,p2:null}:null;
+      mode='draw'; CH.cross=p; chPaint(); return;
+    }
+    mode=''; CH.cross=null;
+    clearTimeout(hold);
+    // Nur am Finger: wer eine Maus hat, zieht zum Schieben und faehrt zum Zielen.
+    if(touch) hold=setTimeout(function(){
+      if(mode===''){ mode='cross'; CH.cross=st.p; chPaint(); } },380);
     chPaint();
   }
-  function end(ev){
-    const was=down, m=moved; down=null; moved=false;
-    // v0.84: eine Zeichnung entsteht nur aus einem ZIEHEN. Ein blosser Tipp mit aktivem
-    //   Werkzeug legt nichts an -- sonst saesse nach jedem versehentlichen Tipp ein
-    //   Punkt im Bild, der sich nur ueber den Papierkorb wieder entfernen laesst.
-    if(CH.draw){
+  function moveTo(p){
+    if(!st) return;
+    const dx=p.x-st.p.x, dy=p.y-st.p.y;
+    if(mode==='draw'){
+      const q=chPt(p); if(q&&CH.draw){ CH.draw.t2=q.t; CH.draw.p2=q.p; }
+      CH.cross=p; chPaint(); return;
+    }
+    if(mode==='cross'){ CH.cross=p; chPaint(); return; }
+    if(mode===''&&(Math.abs(dx)>7||Math.abs(dy)>7)){ clearTimeout(hold); mode='pan'; }
+    if(mode==='pan'){ CH.cross=null; panBy(dx); }
+  }
+  function finish(ev){
+    clearTimeout(hold);
+    const was=st, m=mode; st=null; mode=''; pin=null;
+    const touch=!!(ev&&String(ev.type).indexOf('touch')===0);
+    if(m==='draw'){
       const d=CH.draw; CH.draw=null;
-      if(m&&d.t2!=null&&(d.t2!==d.t1||d.p2!==d.p1)){ chDrawings().push(d); chSave(); }
-      CH.cross=null; chPaint();
+      // Eine Zeichnung entsteht nur aus einem ZIEHEN. Ein blosser Tipp mit aktivem
+      //   Werkzeug legt nichts an -- sonst saesse nach jedem Fehltipp ein Punkt im Bild.
+      if(d&&d.t2!=null&&(d.t2!==d.t1||d.p2!==d.p1)){ chDrawings().push(d); chSave(); }
+      CH.cross=null; chPaint(); return;
+    }
+    if(m==='cross'){ if(touch) CH.cross=null; chPaint(); return; }
+    if(m==='pan'||m==='pinch'){ chPaint(); return; }
+    if(was){
+      chTapSL(was.p);
+      // Sonst schickt der Browser nach dem Tipp noch einen Mausklick hinterher --
+      //   derselbe Tipp wuerde zweimal gelten.
+      if(touch){ if(ev&&ev.cancelable) ev.preventDefault(); CH.cross=null; chPaint(); }
+    }
+  }
+
+  wrap.addEventListener('mousedown',function(ev){ begin(at(ev),false); });
+  wrap.addEventListener('mousemove',function(ev){
+    if(st) moveTo(at(ev));
+    else if(CH.tool==='cross'){ CH.cross=at(ev); chPaint(); }
+  });
+  wrap.addEventListener('mouseleave',function(){
+    clearTimeout(hold); st=null; mode=''; CH.draw=null; CH.cross=null; chPaint(); });
+  wrap.addEventListener('mouseup',finish);
+  wrap.addEventListener('wheel',function(ev){
+    ev.preventDefault();
+    const r=wrap.getBoundingClientRect();
+    chZoom(ev.deltaY>0?1.15:1/1.15,ev.clientX-r.left);
+  },{passive:false});
+
+  wrap.addEventListener('touchstart',function(ev){
+    if(ev.touches.length>=2){
+      clearTimeout(hold); mode='pinch'; st=null; CH.draw=null; CH.cross=null;
+      pin={d:spread(ev),n:CH.view.n,ax:midX(ev)};
       return;
     }
-    // Ein WISCHEN ist ein Blick, kein Setzen. Nur ein ruhiger Tipp schreibt.
-    if(was&&!m) chTapSL(was);
-    if(ev&&String(ev.type).indexOf('touch')===0){
-      // Sonst schickt der Browser gleich noch einen Mausklick hinterher -- derselbe
-      //   Tipp wuerde zweimal gelten, und das Fadenkreuz bliebe nach dem Loslassen
-      //   fuer immer im Bild stehen.
-      if(was&&!m&&ev.cancelable) ev.preventDefault();
-      CH.cross=null; chPaint();
-    }
-  }
-  wrap.addEventListener('mousedown',start);
-  wrap.addEventListener('mousemove',function(ev){ if(down) move(ev); else { CH.cross=at(ev); chPaint(); } });
-  wrap.addEventListener('mouseleave',function(){ down=null; moved=false; CH.cross=null; chPaint(); });
-  wrap.addEventListener('mouseup',end);
-  wrap.addEventListener('touchstart',start,{passive:true});
-  // Beim Zeichnen MUSS der senkrechte Seitenscroll unterdrueckt werden, sonst scrollt
-  //   die Seite, waehrend der Finger ein Rechteck aufziehen will. Darum passive:false --
-  //   ohne Werkzeug bleibt preventDefault aus und der Scroll unveraendert.
+    begin(at(ev),true);
+  },{passive:true});
+  // passive:false, weil beim Schieben, Zeichnen und Zoomen der Seitenscroll unterdrueckt
+  //   werden MUSS -- sonst scrollt die Seite, waehrend der Finger den Chart bewegen will.
   wrap.addEventListener('touchmove',function(ev){
-    if(CH.draw&&ev.cancelable) ev.preventDefault();
-    move(ev);
+    if(mode==='pinch'){
+      if(ev.touches.length<2||!pin) return;
+      if(ev.cancelable) ev.preventDefault();
+      const d=spread(ev);
+      if(d>12&&pin.d>12) chZoomTo(pin.n*(pin.d/d),pin.ax);
+      return;
+    }
+    if(ev.cancelable) ev.preventDefault();
+    moveTo(at(ev));
   },{passive:false});
-  wrap.addEventListener('touchend',end);
+  wrap.addEventListener('touchend',finish);
+  wrap.addEventListener('touchcancel',function(){
+    clearTimeout(hold); st=null; mode=''; pin=null; CH.draw=null; CH.cross=null; chPaint(); });
 })();
+
+// Rueckweg an den lebenden Rand.
+(function(){ const b=$('cNow'); if(b) b.addEventListener('click',chNow); })();
 
 window.addEventListener('resize',function(){ clearTimeout(CH.rt); CH.rt=setTimeout(chPaint,120); });
 document.addEventListener('visibilitychange',function(){ if(!document.hidden) chLoad(true); });
@@ -3043,6 +3140,89 @@ setInterval(chPaint,500);
 //   dann, wenn Telefon und Broker verschiedene Uhren haben, denn beides kommt aus
 //   derselben Datei wie die Kerzen.
 const CTFM={M1:1,M5:5,M15:15,M30:30,H1:60,H4:240};
+
+// ==== v0.84: Ausschnitt, Schieben, Zoomen ==============================================
+// Der Chart zeigt nicht mehr starr alle gelieferten Kerzen, sondern einen AUSSCHNITT, den
+//   man schieben und zoomen kann. Zwei Entscheidungen, die man sonst spaeter teuer wieder
+//   aufmacht:
+//
+//   * Der Ausschnitt haengt an einer ZEIT, nicht an einem Index. Die Reihe ist ein
+//     rollendes Fenster der letzten n Kerzen: bei jeder neuen Kerze bezeichnet derselbe
+//     Index eine andere Minute. An einem Index verankert waere der Chart alle paar
+//     Sekunden um eine Kerze weitergesprungen -- waehrend man hinsieht und einen Stop
+//     ablegt.
+//   * Die PREISSKALA bleibt automatisch. TradingView laesst sie ziehen; hier nicht, und
+//     zwar mit Absicht: ein Chart, auf dem man seine eigene Stop-Linie aus dem Bild
+//     geschoben hat, ist genau die Art stiller Fehler, gegen die dieses Werkzeug gebaut
+//     ist. Senkrecht wird darum nichts verschoben, waagerecht alles.
+CH.view={n:120,tR:null};     // tR === null heisst: am lebenden Rand kleben
+CH.want=240;                 // so viele Kerzen beim EA anfordern
+try{ const z=parseInt(localStorage.getItem('mamalChN')||'',10);
+     if(z>=20&&z<=500) CH.view.n=z; }catch(e){}
+
+function chTfMs(){ return (CTFM[CH.tf]||1)*60000; }
+
+// Index einer Zeit in der VOLLEN Reihe. Jenseits der letzten Kerze wird weitergerechnet,
+//   damit eine Marke auch RECHTS neben den Markt gelegt werden kann -- dorthin, wo das
+//   Ziel liegt und noch keine Kerze ist.
+function chIdxAt(ts){
+  const A=CH.bars, L=A.length; if(!L) return 0;
+  if(ts>=A[L-1][0]) return L-1+Math.round((ts-A[L-1][0])/chTfMs());
+  if(ts<=A[0][0])   return Math.round((ts-A[0][0])/chTfMs());
+  let lo=0, hi=L-1;
+  while(hi-lo>1){ const m=(lo+hi)>>1; if(A[m][0]<=ts) lo=m; else hi=m; }
+  return (Math.abs(A[lo][0]-ts)<=Math.abs(A[hi][0]-ts))?lo:hi;
+}
+function chTimeAt(i){
+  const A=CH.bars, L=A.length; if(!L) return 0;
+  if(i>=0&&i<L) return A[i][0];
+  if(i>=L) return A[L-1][0]+(i-(L-1))*chTfMs();
+  return A[0][0]+i*chTfMs();
+}
+
+// Der sichtbare Ausschnitt: n Plaetze, i0 der Index des linken. Rechts darf bis zu einem
+//   Drittel Leerraum hinter dem Markt stehen (dort wird das Ziel eingezeichnet), links
+//   wird nur so weit gelassen, dass immer noch Kerzen zu sehen sind.
+function chWin(){
+  const L=CH.bars.length;
+  // Der GEWUENSCHTE Zoom bleibt unangetastet, gekappt wird nur die Fassung fuer dieses
+  //   eine Bild. Vorher schrieb diese Zeile die Kappung in den Wunsch zurueck: beim
+  //   Laden liegen erst wenige Kerzen vor, der Zoom fiel auf deren Zahl -- und kam nie
+  //   wieder hoch, auch wenn gleich darauf zweihundert eintrafen.
+  const want=Math.max(20,Math.min(500,Math.round(CH.view.n)));
+  const n=Math.max(20,Math.min(Math.max(40,L),want));
+  const pad=Math.floor(n*0.34);
+  let iR=(CH.view.tR==null)?(L-1):chIdxAt(CH.view.tR);
+  const loR=Math.min(L-1,Math.ceil(n*0.3)), hiR=L-1+pad;
+  if(iR<loR) iR=loR;
+  if(iR>hiR) iR=hiR;
+  if(CH.view.tR!=null) CH.view.tR=chTimeAt(iR);
+  // Wie viele Kerzen beim EA anfordern: in Fuenfzigerstufen, damit die Wunschdatei nicht
+  //   bei jedem Bild neu geschrieben wird, und nie mehr als die 500 des EA.
+  // Angefordert wird nach dem WUNSCH, nicht nach dem gerade Sichtbaren -- sonst
+  //   bekaeme man nie die Kerzen, die man zum Herauszoomen gerade braucht.
+  CH.want=Math.min(500,Math.max(200,Math.ceil(want*1.6/50)*50));
+  return {i0:iR-n+1,n:n,iR:iR};
+}
+
+// Zurueck an den lebenden Rand.
+function chNow(){ CH.view.tR=null; CH.cross=null; chPaint(); }
+// Zoomen um einen festen Bildpunkt. Der Anker kommt aus dem ZULETZT GEZEICHNETEN Bild
+//   (CH.geo) und nicht aus dem Wunschzustand: waehrend einer Zweifingergeste laeuft beides
+//   auseinander, und mit dem Wunsch gerechnet wanderte der Chart unter den Fingern weg.
+function chZoomTo(n,ax){
+  const g0=CH.geo, old=(g0&&g0.n)?g0.n:CH.view.n;
+  n=Math.max(20,Math.min(500,Math.round(n)));
+  if(g0&&g0.cw>0&&ax!=null&&old>0){
+    const iAx=g0.i0+(ax-g0.PL)/g0.cw;          // Index unter dem Finger
+    const frac=(iAx-g0.i0)/old;                // sein Anteil an der Breite
+    CH.view.tR=chTimeAt(Math.round(iAx+(1-frac)*n));
+  }
+  CH.view.n=n;
+  try{ localStorage.setItem('mamalChN',String(n)); }catch(e){}
+  chPaint();
+}
+function chZoom(f,ax){ chZoomTo(CH.view.n*f,ax); }
 
 function chCd(){
   const el=$('cCd'); if(!el) return;
@@ -3171,12 +3351,12 @@ function chSave(){
 // Pixel -> (Kerzenzeit, Preis). Die ZEIT rastet auf eine Kerze ein, weil eine Marke
 //   zwischen zwei Kerzen keine Entsprechung im Markt hat.
 function chPt(p){
-  const geo=CH.geo;
-  if(!geo||!geo.bars||!geo.bars.length||!(geo.cw>0)) return null;
-  const n=geo.bars.length;
-  const i=Math.max(0,Math.min(n-1,Math.round((p.x-geo.PL)/geo.cw-0.5)));
+  const geo=CH.geo; if(!geo||!(geo.cw>0)) return null;
+  // v0.84: NICHT mehr auf die sichtbaren Kerzen begrenzt. Rechts neben dem Markt gibt es
+  //   keine Kerze, aber sehr wohl eine Zeit -- und genau dorthin gehoert ein Ziel.
+  const i=geo.i0+Math.round((p.x-geo.PL)/geo.cw-0.5);
   const y=Math.max(geo.PT,Math.min(geo.PT+geo.ih,p.y));
-  return {t:geo.bars[i][0],p:geo.lo+(1-(y-geo.PT)/geo.ih)*(geo.hi-geo.lo)};
+  return {t:chTimeAt(i),p:geo.lo+(1-(y-geo.PT)/geo.ih)*(geo.hi-geo.lo)};
 }
 
 // Solange ein Zeichenwerkzeug laeuft, setzt ein Tipp KEINEN Stop. Das muss dastehen und
