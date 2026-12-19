@@ -69,6 +69,39 @@
     border:1px solid var(--line);border-radius:8px;padding:6px 10px;letter-spacing:.03em}
   .eq{text-align:right}.eq .l{font-size:11px;letter-spacing:.1em;color:var(--txt3)}
   .eq .v{font:600 20px/1.1 var(--mono)}
+  /* ==== v0.80: Kopfzeile am Telefon ===========================================
+     Acht Schalter, Kontochip und Kapital standen bei 390 px in vier Reihen und
+     nahmen 530 px ein -- mehr als ein halber Bildschirm, bevor irgendetwas
+     Handelbares kam. Jetzt bleiben oben nur die vier Angaben, die beim Handeln
+     zaehlen: Lage (Pille), Konto, Kapital und der Weg zum Rest.
+     display:contents am grossen Schirm heisst: die Huelle verschwindet aus dem
+     Layout, die Knoepfe sind wieder direkte Flex-Kinder -- die Kopfzeile am
+     Rechner sieht aus wie vorher, Zeichen fuer Zeichen. */
+  .hmore{display:contents}
+  #moreBtn{display:none}
+  @media (max-width:760px){
+    header{gap:9px 10px;padding:12px 14px}
+    .brand{font-size:15px;letter-spacing:.08em}
+    .brand span{display:none}          /* "·TRADING" sagt hier nichts mehr */
+    .pill{font-size:12px;padding:5px 11px}
+    /* Zweite Reihe: Konto links, Kapital rechts. Die Pille ist breit genug, dass
+       beides in Reihe eins nicht mehr passt -- also teilen sie sich Reihe zwei,
+       statt dass das Kapital linksbuendig unter der Wortmarke klebt. */
+    .chip{font-size:10.5px;padding:5px 8px;order:5;flex:1}
+    .eq{order:6}.eq .l{font-size:9.5px}.eq .v{font-size:17px}
+    #moreBtn{display:inline-flex;align-items:center;order:3;font-size:16px;
+      line-height:1;padding:6px 10px}
+    #moreBtn[aria-expanded="true"]{color:var(--accent);border-color:var(--accent)}
+    #acctSel{order:4}
+    .hmore{display:none;order:7;flex-basis:100%;gap:7px;flex-wrap:wrap;
+      padding-top:10px;border-top:1px solid var(--line2)}
+    .hmore.open{display:flex}
+    /* Vier je Reihe statt sechs: groessere Flaechen fuer den Daumen. */
+    .hmore>*{flex:1 1 20%;min-width:56px;text-align:center;padding:10px 6px;font-size:16px}
+    /* Die Sprachwahl traegt Text statt eines Zeichens und braucht darum mehr Platz --
+       zusammengedrueckt stand dort ein abgeschnittenes "D" statt "DE". */
+    .hmore #langSel{flex:1.3 1 24%;min-width:70px;font-size:14px;text-align:left}
+  }
 
   .banner{margin:14px 0 0;padding:13px 18px;border-radius:12px;font-weight:600;box-shadow:var(--shadow)}
   .banner.red{background:var(--red-bg);border:1px solid rgba(215,0,21,.18);color:var(--red)}
@@ -227,6 +260,39 @@
   .hbtn{cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--txt2);border-radius:8px;
     padding:4px 9px;font:inherit;font-size:13px;line-height:1.4}
   .hbtn:hover{color:var(--txt);border-color:var(--txt3)}
+  /* ==== v0.80: Vier Reiter ====================================================
+     Die Seite war am Telefon 7,6 Bildschirme hoch, und die Orderkarte begann erst
+     nach zweieinhalb davon. Wer handeln wollte, scrollte zuerst an Kennzahlen
+     vorbei, die beim Handeln niemand liest. Vier Reiter raeumen das auf, OHNE
+     einen einzigen Abschnitt zu verschieben: zugeordnet wird ueber data-sec, und
+     das setzt tabMark() zur Laufzeit anhand der i18n-Schluessel der Ueberschriften.
+     Darum kann hier nichts zerreissen, was anderswo per id angesprochen wird.
+     display:none mit !important ist Absicht: mehrere Abschnitte tragen ihr eigenes
+     inline-display (#orderCard, #posGrid, #acctGridWrap), und ein ausgeblendeter
+     Reiter muss staerker sein als das. */
+  .tabs{display:flex;gap:5px;position:sticky;top:0;z-index:30;background:var(--bg);
+    padding:8px 0 10px;margin:0 0 6px}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;
+    border:1px solid var(--line);background:var(--card);color:var(--txt2);border-radius:11px;
+    padding:9px 4px 8px;font:600 12px/1 inherit;-webkit-tap-highlight-color:transparent}
+  .tab i{font-style:normal;font-size:15px;line-height:1}
+  .tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  body[data-tab="trade"]    [data-sec]:not([data-sec="trade"]),
+  body[data-tab="overview"] [data-sec]:not([data-sec="overview"]),
+  body[data-tab="analysis"] [data-sec]:not([data-sec="analysis"]),
+  body[data-tab="journal"]  [data-sec]:not([data-sec="journal"]){display:none !important}
+  /* Am Telefon unten festgenagelt, wie es dort jede App macht: der Daumen liegt da,
+     und die Leiste wandert nicht mit dem Inhalt weg. env(safe-area-inset-bottom)
+     haelt sie ueber dem Wischbalken des iPhone. */
+  @media (max-width:760px){
+    .tabs{position:fixed;left:0;right:0;bottom:0;top:auto;margin:0;gap:0;z-index:40;
+      padding:5px 6px calc(5px + env(safe-area-inset-bottom));
+      background:var(--card);border-top:1px solid var(--line);
+      box-shadow:0 -2px 16px rgba(0,0,0,.10)}
+    .tab{border:0;background:none;border-radius:9px;padding:7px 2px 5px;font-size:10.5px}
+    .tab.on{background:none;border-color:transparent;color:var(--accent)}
+    .wrap{padding-bottom:92px}
+  }
   .hbtn.on{color:var(--accent);border-color:var(--accent)}
   /* ==== v0.53: Rechts-nach-links (Persisch) ==== */
   html[dir="rtl"] body{direction:rtl}
@@ -531,6 +597,12 @@
     <span class="brand"><b>MAMAL</b><span>·TRADING</span></span>
     <span id="pill" class="pill" style="border-color:var(--line)"><span class="dot"></span><span id="pillTx">…</span></span>
     <span class="grow"></span>
+    <!-- v0.80: Huelle um die NEBENSCHALTER. Am grossen Schirm ist sie display:contents,
+         die Knoepfe liegen also unveraendert als Flex-Kinder in der Kopfzeile -- dort
+         war nie etwas kaputt. Am Telefon klappt sie unter die Kopfzeile und wird vom
+         ⋯-Knopf geoeffnet. Die Knoepfe WANDERN NICHT im Dokument: ein Umhaengen beim
+         Drehen des Geraets haette Ereignisse und Zustand mitgerissen. -->
+    <div class="hmore" id="hmore">
     <select id="langSel" class="hbtn" data-i18n-title="header.btn.lang.title" title="Sprache / Language / زبان" style="cursor:pointer">
       <option value="de">DE</option><option value="en">EN</option><option value="fa">فا</option>
     </select>
@@ -551,11 +623,24 @@
          serverseitig und muss auch erreichbar sein, wenn das Dashboard-Skript nicht laeuft. -->
     <a id="pwBtn" class="hbtn" href="/passwort" style="text-decoration:none"
        data-i18n-title="header.btn.pw.title" title="Passwort setzen, ändern oder prüfen">🔑</a>
+    </div>
     <select id="acctSel" class="chip" style="display:none;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:8px;padding:4px 8px;font:inherit"></select>
     <button id="acctDel" class="hbtn" style="display:none" data-i18n-title="header.btn.acctDel.title" title="Dieses Konto aus der Liste entfernen — nur wenn es keine Daten mehr liefert">🗑</button>
     <span id="chip" class="chip">—</span>
     <div class="eq"><div class="l" data-i18n="header.equity.label">KAPITAL</div><div class="v" id="equity">—</div></div>
+    <button id="moreBtn" class="hbtn" type="button" aria-expanded="false"
+            data-i18n-title="header.btn.more.title" title="Weitere Schalter">&#8943;</button>
   </header>
+
+  <!-- v0.80: Die Reiter stehen VOR Banner, Kippschutz und Sperr-Monitor -- die drei
+       bleiben auf jedem Reiter sichtbar, weil eine Warnung nicht davon abhaengen darf,
+       wo man gerade hinschaut. -->
+  <nav class="tabs" id="tabs" role="tablist">
+    <button class="tab" type="button" data-tab="trade" role="tab" aria-selected="false"><i aria-hidden="true">&#128200;</i><span data-i18n="tab.trade">Traden</span></button>
+    <button class="tab" type="button" data-tab="overview" role="tab" aria-selected="false"><i aria-hidden="true">&#128737;</i><span data-i18n="tab.overview">&Uuml;berblick</span></button>
+    <button class="tab" type="button" data-tab="analysis" role="tab" aria-selected="false"><i aria-hidden="true">&#128202;</i><span data-i18n="tab.analysis">Analyse</span></button>
+    <button class="tab" type="button" data-tab="journal" role="tab" aria-selected="false"><i aria-hidden="true">&#128211;</i><span data-i18n="tab.journal">Journal</span></button>
+  </nav>
 
   <div id="banner" style="display:none" class="banner"></div>
   <div id="tilt" style="display:none" class="tilt"></div>
@@ -1503,8 +1588,8 @@ function dSay(kind,text){
 function dFacts(){
   const st=LASTSTATE, sel=$('oSym');
   if(!st||!sel) return null;
-  const con=$('content'); if(con&&con.style.display==='none') return null;
-  const card=$('orderCard'); if(card&&card.style.display==='none') return null;
+  // v0.80: EINE Frage statt zweier display-Vergleiche -- siehe vis().
+  if(!vis($('orderCard'))) return null;
   const sy=sel.value, d=((st.quotes)||{})[sy];
   if(!sy||!d) return null;
   const pt=Number(d.pt), bid=Number(d.bid), ask=Number(d.ask);
@@ -2138,6 +2223,74 @@ function renderStats(a){
 }
 
 async function loadAnalytics(){ try{ const a=await (await fetch('/analytics'+AQ())).json(); LASTA=a; renderCoach(a); renderWeak(a); renderCalendar(a); renderTrend(a); renderStats(a); if(LASTSTATE) renderChallenge(LASTSTATE); }catch(e){ fetchFail(); } }
+// ==== v0.80: Vier Reiter ================================================================
+// Zugeordnet wird ueber den i18n-Schluessel der Ueberschrift, nicht ueber die Position im
+// Dokument: eine Liste von Indizes waere beim naechsten eingeschobenen Abschnitt still
+// falsch, und zwar auf die unangenehme Art -- der Abschnitt landete im falschen Reiter,
+// ohne dass irgendetwas kaputt aussaehe.
+const TABIDS=['trade','overview','analysis','journal'];
+const TABSEC={
+  'h2.buffer':'trade','h2.newPosition':'trade','h2.openPositions':'trade',
+  'h2.accounts':'overview','h2.challenge':'overview','h2.equity':'overview',
+  'h2.rules':'overview','h2.off':'overview',
+  'h2.trend':'analysis','h2.stats':'analysis','h2.edge':'analysis',
+  'h2.hours':'analysis','h2.weak':'analysis','h2.calendar':'analysis',
+  'h2.journal':'journal'};
+function tabMark(){
+  const con=$('content'); if(!con) return;
+  let cur='trade';
+  const kids=con.children;
+  for(let i=0;i<kids.length;i++){
+    const el=kids[i];
+    // Eine UNBEKANNTE Ueberschrift behaelt den laufenden Reiter, statt ihren Abschnitt
+    //   unerreichbar zu machen. Ein neuer Abschnitt ist dann am falschen Ort -- aber
+    //   sichtbar, und das ist die richtige Richtung zu irren.
+    if(el.tagName==='H2'){ const k=el.getAttribute('data-i18n')||''; if(TABSEC[k]) cur=TABSEC[k]; }
+    el.dataset.sec=cur;
+  }
+  const gw=$('acctGridWrap'); if(gw) gw.dataset.sec='overview';
+}
+function tabGo(id){
+  if(TABIDS.indexOf(id)<0) id='trade';
+  document.body.dataset.tab=id;
+  try{ localStorage.setItem('mamalTab',id); }catch(e){}
+  const bar=$('tabs');
+  if(bar) bar.querySelectorAll('.tab').forEach(function(b){
+    const on=(b.dataset.tab===id);
+    b.classList.toggle('on',on); b.setAttribute('aria-selected',on?'true':'false'); });
+  window.scrollTo(0,0);
+  if(id==='trade'){ chPaint(); chLoad(true); }
+}
+// v0.80: Der ⋯-Knopf. Nur am Telefon sichtbar; am Rechner steht ohnehin alles da.
+(function(){
+  const btn=$('moreBtn'), box=$('hmore'); if(!btn||!box) return;
+  btn.addEventListener('click',function(ev){
+    ev.stopPropagation();
+    const on=!box.classList.contains('open');
+    box.classList.toggle('open',on); btn.setAttribute('aria-expanded',on?'true':'false');
+  });
+  // Ein Tipp irgendwo anders schliesst wieder -- ausser INNERHALB der Klappe, sonst
+  //   waere sie nach dem ersten Schalter zu, bevor man den zweiten erreicht.
+  document.addEventListener('click',function(ev){
+    if(!box.classList.contains('open')) return;
+    if(box.contains(ev.target)&&ev.target.tagName==='SELECT') return;
+    if(box.contains(ev.target)) return;
+    box.classList.remove('open'); btn.setAttribute('aria-expanded','false');
+  });
+})();
+tabMark();
+(function(){ const bar=$('tabs'); if(!bar) return;
+  bar.addEventListener('click',function(ev){
+    const b=ev.target.closest('.tab'); if(b) tabGo(b.dataset.tab); }); })();
+
+// Ist ein Element WIRKLICH zu sehen? Seit den Reitern genuegt ein Blick auf style.display
+//   nicht mehr: die Orderkarte kann ihr eigenes display:'' tragen und trotzdem auf einem
+//   nicht gewaehlten Reiter liegen. offsetParent ist null, sobald irgendein Vorfahr
+//   ausgeblendet ist -- genau die Frage, die hier zaehlt. Das ist keine Kosmetik: ohne
+//   diese Pruefung liefe die Abstandsleiter auf einem unsichtbaren Reiter weiter, und der
+//   Chart fragte alle 2,5 s Kerzen ab, die niemand sieht.
+const vis=el=>!!(el&&el.offsetParent!==null);
+
 // ==== v0.79: Live-Chart =================================================================
 // Die Kerzen kommen aus /series und damit aus demselben MetaTrader, der auch die Order
 // ausfuehrt -- nicht von einem fremden Kursanbieter. Das ist der ganze Grund fuer diesen
@@ -2200,10 +2353,9 @@ function chSL(){
 
 async function chLoad(force){
   if(CH.busy) return;
-  const sel=$('oSym'), card=$('orderCard'), con=$('content');
+  const sel=$('oSym');
   if(!sel||!sel.value) return;
-  if(con&&con.style.display==='none') return;
-  if(card&&card.style.display==='none') return;
+  if(!vis($('orderCard'))) return;                 // anderer Reiter: nichts zu zeigen
   if(document.hidden) return;                      // im Hintergrund keine Abfragen
   if(!force&&Date.now()-CH.at<2200) return;
   CH.busy=true;
@@ -2238,10 +2390,10 @@ async function chLoad(force){
 
 function chPaint(){
   const box=$('oChart'); if(!box) return;
-  const card=$('orderCard'), con=$('content');
-  if((con&&con.style.display==='none')||(card&&card.style.display==='none')){
-    box.style.display='none'; return; }
+  const card=$('orderCard');
+  if(card&&card.style.display==='none'){ box.style.display='none'; return; }
   box.style.display='';
+  if(!vis(box)) return;                            // anderer Reiter: nicht zeichnen
   const srcEl=$('cSrc');
   if(srcEl){
     if(CH.src==='ea'){ srcEl.textContent=t('chart.src.ea')+(CH.loading?' …':'');
@@ -2560,7 +2712,12 @@ async function tick(){
     //   falsch gesetzten Input. Ein Hinweis, der immer leuchtet, wird nicht mehr gelesen - und
     //   genau dieser Platz muss frei bleiben fuer den Fall, in dem der Port WIRKLICH falsch ist.
     const mism=!j.relay&&j.serverPort!=null&&j.state.port!=null&&Number(j.state.port)!==Number(j.serverPort);
-    const portTx='localhost:'+esc(srvPort)+(mism
+    // v0.80: Stand IMMER auf "localhost:8730", auch wenn die Seite ueber Tailscale von
+    //   einem Telefon aus offen war. Eine Fusszeile, die bei jedem Aufruf dieselbe
+    //   Unwahrheit sagt, ist schlimmer als keine: sie laedt dazu ein, sie zu ueberlesen --
+    //   und genau daneben steht die Portwarnung, die man NICHT ueberlesen darf.
+    //   location.host ist das, was der Browser wirklich angesprochen hat.
+    const portTx=esc(location.host||('localhost:'+srvPort))+(mism
       ? ` <span class="stale" title="The EA panel button opens localhost:${esc(j.state.port)} — nothing is running there. Set InpCockpitPort to ${esc(srvPort)}.">⚠ EA input ${esc(j.state.port)}</span>`
       : '');
     // v0.73-fix: Die Fusszeile wurde inline gebaut und stand darum in JEDER
@@ -2576,6 +2733,8 @@ async function tick(){
 }
 $('langSel').addEventListener('change',function(){ LANG=this.value; localStorage.setItem('mamalLang',LANG); applyLang(); });
 applyLang();   // v0.53: gespeicherte Sprache sofort anwenden
+// v0.80: Standard ist "Traden" -- genau das, worueber sich der Nutzer beschwert hat.
+tabGo(localStorage.getItem('mamalTab')||'trade');
 tick(); loadAnalytics(); loadEquity();
 setInterval(tick,1500);
 setInterval(loadAnalytics,15000);
