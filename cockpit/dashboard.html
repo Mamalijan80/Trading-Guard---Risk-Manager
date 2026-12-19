@@ -341,6 +341,52 @@
   .obtn:disabled{opacity:.45;cursor:default}
   .obtn.buy{background:var(--good)} .obtn.sell{background:var(--crit)}
   .obtn:hover:not(:disabled){opacity:.88}
+  /* ==== v0.79: Live-Chart des Brokers ============================================
+     Canvas und nicht SVG: 200 Kerzen alle 2,5 s neu, dazu Fadenkreuz und Linien --
+     als DOM-Knoten waere das derselbe Fehler wie innerHTML im Sekundentakt, den
+     die Abstandsleiter dieses Projekt schon einmal gekostet hat.
+     Die Hoehe steht in PIXELN und nicht in vh: auf dem Telefon aendert sich vh,
+     sobald die Adressleiste ein- oder ausfaehrt -- der Chart haette bei jedem
+     Scrollen die Groesse gewechselt und bei jedem Wechsel neu zeichnen muessen. */
+  .chart{margin-top:14px;background:var(--card2);border:1px solid var(--line);
+    border-radius:12px;overflow:hidden}
+  .chead{display:flex;align-items:center;gap:8px;padding:8px 9px;
+    border-bottom:1px solid var(--line2)}
+  .ctfs{display:flex;gap:3px;flex:1;min-width:0}
+  .ctf{flex:1;min-width:0;cursor:pointer;border:1px solid var(--line);background:var(--card);
+    color:var(--txt2);border-radius:8px;padding:8px 2px;font:650 12px/1 var(--mono);
+    -webkit-tap-highlight-color:transparent}
+  .ctf.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .csrc{font:600 9.5px/1 var(--mono);letter-spacing:.07em;text-transform:uppercase;
+    color:var(--txt3);padding:5px 6px;border:1px solid var(--line);border-radius:6px;
+    white-space:nowrap;cursor:help}
+  /* Eine vom Cockpit mitgeschriebene Kerze kennt nur Geld-Kurse im 5-s-Raster. Sie ist
+     etwas anderes als eine Broker-Kerze und wird darum auch anders eingefaerbt. */
+  .csrc.rec{color:var(--amber);border-color:var(--amber)}
+  .cwrap{position:relative;height:270px;touch-action:pan-y;cursor:crosshair}
+  .cwrap canvas{display:block;width:100%;height:100%}
+  .cmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    text-align:center;padding:18px;font-size:12.5px;color:var(--txt3);pointer-events:none}
+  .cfoot{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;padding:7px 10px;
+    border-top:1px solid var(--line2);font:600 11px/1.35 var(--mono);color:var(--txt3)}
+  /* Der Hinweis bricht NICHT in sich um, sondern rueckt als Ganzes in die zweite Zeile.
+     Vorher stand er dreizeilig neben einer dreizeiligen Kurszeile -- zwei Textbloecke
+     nebeneinander, die beide zu schmal waren. */
+  .cfoot .hint{font-family:var(--font);font-weight:500;text-align:right;white-space:nowrap;
+    margin-left:auto}
+  .cfoot .hint.set{color:var(--accent);font-weight:650}
+  @media (max-width:560px){
+    .cwrap{height:240px}
+    .cfoot{font-size:10px}
+    .cfoot .hint{font-size:10.5px}
+  }
+  /* Die Zeiteinheiten laufen IMMER von links nach rechts, auch auf Persisch: sie
+     beschriften eine Zeitachse, und die zeichnet das Canvas unveraenderlich mit der
+     juengsten Kerze rechts. Gespiegelte Knoepfe ueber einer ungespiegelten Achse
+     waeren genau die Art Widerspruch, die im Report schon einmal Siege zu
+     Niederlagen gemacht hat. */
+  html[dir="rtl"] .ctfs{direction:ltr}
+  html[dir="rtl"] .cfoot{direction:ltr}
   .onote{margin-top:11px;font-size:12px;color:var(--txt3);line-height:1.5}
   .owarn{margin-top:11px;font-size:12.5px;color:var(--crit);line-height:1.45;font-weight:600}
   /* v0.73-fix: Der Relay-Hinweis lief vorher ueber .owarn und stand damit in Alarmrot
@@ -560,6 +606,29 @@
       <div class="oquote" id="oQuote">—</div>
       <div class="owarn" id="oWarn" style="display:none"></div>
       <div class="orelay" id="oRelay" style="display:none"></div>
+      <!-- ==== v0.79: Live-Chart ======================================================
+           Steht zwischen Kurs und Abstandsleiter, und zwar mit Absicht: erst sehen, wo
+           der Preis steht, dann den Abstand waehlen, dann halten -- ohne Scroll
+           dazwischen. Am Telefon ist genau dieser Weg der ganze Unterschied.
+           Die Kerzen kommen aus /series und damit aus DEMSELBEN MetaTrader, der auch
+           die Order ausfuehrt. Das ist der Grund, warum dieser Chart ueberhaupt gebaut
+           wurde: ein Stop, den man auf einem fremden Chart abliest, ist auf dem Konto
+           ein anderer Preis. Welcher Weg gerade traegt, sagt #cSrc offen an. -->
+      <div class="chart" id="oChart" style="display:none">
+        <div class="chead">
+          <div class="ctfs" id="cTfs"></div>
+          <span class="csrc" id="cSrc">&mdash;</span>
+        </div>
+        <div class="cwrap" id="cWrap">
+          <canvas id="cCan"></canvas>
+          <div class="cmsg" id="cMsg" data-i18n="chart.wait">warte auf Kerzen &hellip;</div>
+        </div>
+        <div class="cfoot">
+          <span id="cOhlc">&mdash;</span>
+          <span style="flex:1"></span>
+          <span class="hint" id="cHint" data-i18n="chart.hint.tap">Tippen setzt den Stop-Preis</span>
+        </div>
+      </div>
       <!-- ==== v0.74 Stufe 1: Abstandsleiter =============================================
            Gewaehlt wird der STOPABSTAND in Punkten, und die RICHTUNG faellt aus der
            Leiste, in die getippt wird — nicht aus der Lage eines Preises. Grund: der
@@ -1209,8 +1278,11 @@ function paintQuote(st){
     warn.style.display=''; warn.textContent=t('quote.warn.tooClose',{dist:dist.toFixed(0),min:d.stp});
   } else { warn.style.display='none'; }
 }
-$('oSym').addEventListener('change',()=>paintQuote(LASTSTATE));
-$('oSL').addEventListener('input',()=>paintQuote(LASTSTATE));
+// v0.79: Beim Symbolwechsel sofort neue Kerzen holen statt bis zum naechsten
+//   2,5-s-Takt die eines ANDEREN Symbols stehen zu lassen.
+$('oSym').addEventListener('change',()=>{ paintQuote(LASTSTATE); CH.bars=[]; CH.err='';
+  CH.cross=null; chPaint(); chLoad(true); });
+$('oSL').addEventListener('input',()=>{ paintQuote(LASTSTATE); chPaint(); });
 function placeOrder(isBuy){
   const sy=$('oSym').value, sl=parseNum($('oSL').value);
   const q=(LASTSTATE&&LASTSTATE.quotes)||{}, d=q[sy];
@@ -2066,6 +2138,380 @@ function renderStats(a){
 }
 
 async function loadAnalytics(){ try{ const a=await (await fetch('/analytics'+AQ())).json(); LASTA=a; renderCoach(a); renderWeak(a); renderCalendar(a); renderTrend(a); renderStats(a); if(LASTSTATE) renderChallenge(LASTSTATE); }catch(e){ fetchFail(); } }
+// ==== v0.79: Live-Chart =================================================================
+// Die Kerzen kommen aus /series und damit aus demselben MetaTrader, der auch die Order
+// ausfuehrt -- nicht von einem fremden Kursanbieter. Das ist der ganze Grund fuer diesen
+// Chart: ein Stop, den man auf einem FREMDEN Chart abliest, ist auf dem Konto ein anderer
+// Preis, und ein Werkzeug, das Risiko verwaltet, darf diese Luecke nicht haben.
+//
+// Vier Entscheidungen, die man sonst spaeter wieder aufmacht:
+//  * Canvas statt DOM. Siehe .chart im Stilblock.
+//  * EIGENE Takte, nicht der 1,5-s-Takt von tick(). Der EA schreibt die Kerzendatei alle
+//    2 s; oefter zu fragen liefert dieselbe Datei noch einmal. GEZEICHNET wird dagegen
+//    haeufiger als geladen, denn der letzte Preis und die Stop-Linie bewegen sich
+//    zwischen zwei Dateien. Darum 2,5 s laden und 0,5 s zeichnen.
+//  * Die Herkunft steht sichtbar daneben, nicht im Quelltext.
+//  * Gezeichnet wird auf GELD-Basis (bid), weil MetaTrader seine Charts so zeichnet.
+//    Auf Brief-Basis laege jede Kerze um den Spread hoeher als im Terminal daneben.
+const CTFS=['M1','M5','M15','M30','H1','H4'];
+const CH={tf:localStorage.getItem('mamalTf')||'M15',bars:[],src:'',loading:false,dg:null,
+          tzoff:0,err:'',busy:false,at:0,cross:null,geo:null,ht:0,rt:0,qt:0,quick:0};
+if(CTFS.indexOf(CH.tf)<0) CH.tf='M15';
+
+// Zeiteinheiten. Der Wechsel wirft die alten Kerzen WEG, statt sie stehen zu lassen:
+//   eine M1-Reihe zwei Sekunden lang als H4 zu beschriften waere eine Falschaussage,
+//   und zwar genau an der Stelle, an der jemand gleich einen Stop ablegt.
+(function(){
+  const box=$('cTfs'); if(!box) return;
+  box.innerHTML=CTFS.map(x=>'<button type="button" class="ctf'+(x===CH.tf?' on':'')
+    +'" data-tf="'+x+'">'+x+'</button>').join('');
+  box.addEventListener('click',function(ev){
+    const b=ev.target.closest('.ctf'); if(!b) return;
+    const tf=b.dataset.tf; if(!tf||tf===CH.tf) return;
+    CH.tf=tf; try{ localStorage.setItem('mamalTf',tf); }catch(e){}
+    box.querySelectorAll('.ctf').forEach(x=>x.classList.toggle('on',x.dataset.tf===tf));
+    clearTimeout(CH.qt); CH.quick=0;
+    CH.bars=[]; CH.err=''; CH.cross=null; CH.loading=false; chPaint(); chLoad(true);
+  });
+})();
+
+// Der lebende Preis und der geplante Stop. Beide werden bei JEDEM Zeichnen neu geholt und
+//   nirgends zwischengespeichert -- ein Chart, der einen alten Stop zeigt, waere
+//   schlimmer als einer, der gar keinen zeigt.
+function chPrice(){
+  const st=LASTSTATE, sel=$('oSym'); if(!st||!sel) return null;
+  const d=((st.quotes)||{})[sel.value]; if(!d) return null;
+  const bid=Number(d.bid); if(!(bid>0)) return null;
+  return {bid:bid,ask:Number(d.ask),dg:Number(d.dg)||2};
+}
+function chSL(){
+  // Vorrang hat der SCHARFE Abstand: ist die Leiter scharf, dann ist dLevel() der Preis,
+  //   der beim Halten wirklich abgesetzt wuerde. Was daneben im Feld steht, ist dann nur
+  //   noch eine Notiz und darf nicht als Linie im Bild stehen.
+  if(typeof DARM!=='undefined'&&DARM){
+    const lv=dLevel(DARM.dir);
+    if(lv&&lv.px>0) return {px:lv.px,armed:true};
+    return null;
+  }
+  const v=parseNum($('oSL').value);
+  if(isNaN(v)||v<=0) return null;
+  return {px:v,armed:false};
+}
+
+async function chLoad(force){
+  if(CH.busy) return;
+  const sel=$('oSym'), card=$('orderCard'), con=$('content');
+  if(!sel||!sel.value) return;
+  if(con&&con.style.display==='none') return;
+  if(card&&card.style.display==='none') return;
+  if(document.hidden) return;                      // im Hintergrund keine Abfragen
+  if(!force&&Date.now()-CH.at<2200) return;
+  CH.busy=true;
+  const sym=sel.value, tf=CH.tf;
+  try{
+    const j=await (await fetch('/series'+AQ('sym='+encodeURIComponent(sym)
+                                           +'&tf='+encodeURIComponent(tf)+'&n=200'))).json();
+    if(j&&j.error==='auth'){ location.href='/login'; return; }
+    CH.at=Date.now();
+    // Zwischendurch umgeschaltet? Dann gehoert diese Antwort zu einer anderen Frage.
+    if(sel.value!==sym||CH.tf!==tf) return;
+    if(!j||!j.ok){ CH.err=(j&&j.error)||t('net.serverUnreachable'); CH.bars=[]; CH.src=''; }
+    else{
+      CH.err=''; CH.bars=Array.isArray(j.bars)?j.bars:[]; CH.src=j.src||'';
+      CH.loading=!!j.loading; CH.tzoff=Number(j.tzoff)||0;
+      CH.dg=(j.digits!=null&&isFinite(+j.digits))?Number(j.digits):null;
+      // Nach einem Wechsel der Zeiteinheit liegt die EA-Datei noch auf der ALTEN, und der
+      //   Server faellt auf die eigene Aufzeichnung zurueck -- die kennt in der neuen
+      //   Zeiteinheit oft nur eine einzige Kerze. Eine einzelne Kerze als Chart zu zeigen
+      //   waere eine Aussage ueber den Markt, die niemand gedeckt hat. Also als "laedt"
+      //   ausweisen und frueher noch einmal fragen, statt den 2,5-s-Takt abzuwarten.
+      //   Hoechstens viermal: antwortet gar kein MetaTrader, ist die Aufzeichnung das
+      //   ehrliche Ergebnis und wird mit ihrem bernsteinfarbenen Schild auch so gezeigt.
+      if(CH.src==='rec'&&j.pending&&CH.bars.length<5&&CH.quick<4){
+        CH.quick++; CH.bars=[]; CH.loading=true;
+        clearTimeout(CH.qt); CH.qt=setTimeout(function(){ chLoad(true); },700);
+      } else if(CH.src==='ea'||CH.bars.length>=5) CH.quick=0;
+    }
+  }catch(e){ CH.err=t('net.serverUnreachable'); }
+  finally{ CH.busy=false; chPaint(); }
+}
+
+function chPaint(){
+  const box=$('oChart'); if(!box) return;
+  const card=$('orderCard'), con=$('content');
+  if((con&&con.style.display==='none')||(card&&card.style.display==='none')){
+    box.style.display='none'; return; }
+  box.style.display='';
+  const srcEl=$('cSrc');
+  if(srcEl){
+    if(CH.src==='ea'){ srcEl.textContent=t('chart.src.ea')+(CH.loading?' …':'');
+      srcEl.className='csrc'; srcEl.title=t('chart.src.ea.title'); }
+    else if(CH.src==='rec'){ srcEl.textContent=t('chart.src.rec');
+      srcEl.className='csrc rec'; srcEl.title=t('chart.src.rec.title'); }
+    else { srcEl.textContent='—'; srcEl.className='csrc'; srcEl.title=''; }
+  }
+  const msg=$('cMsg');
+  if(msg){
+    let m='';
+    if(CH.err) m=CH.err;
+    // Unter zwei Kerzen ist kein Chart, sondern ein Strich -- dann lieber die Meldung.
+    else if(CH.bars.length<2) m=CH.loading?t('chart.loading'):t('chart.wait');
+    msg.textContent=m; msg.style.display=m?'':'none';
+  }
+  chDraw();
+}
+
+function chDraw(){
+  const can=$('cCan'), wrap=$('cWrap'); if(!can||!wrap) return;
+  const w=Math.round(wrap.clientWidth), h=Math.round(wrap.clientHeight);
+  if(!(w>20&&h>20)) return;
+  const dpr=Math.min(3,window.devicePixelRatio||1);
+  const pw=Math.round(w*dpr), ph=Math.round(h*dpr);
+  if(can.width!==pw) can.width=pw;
+  if(can.height!==ph) can.height=ph;
+  const g=can.getContext('2d'); if(!g) return;
+  g.setTransform(dpr,0,0,dpr,0,0);
+  g.clearRect(0,0,w,h);
+  CH.geo=null;
+  const bars=CH.bars; if(bars.length<2){ chOhlc(null,null); return; }
+
+  const cs=getComputedStyle(document.documentElement);
+  const V=n=>(cs.getPropertyValue(n)||'').trim();
+  const MONO=V('--mono')||'monospace';
+  const cUp=V('--green')||'#0a7d3c', cDn=V('--red')||'#d70015',
+        cTx=V('--txt3')||'#86868b', cLn=V('--line2')||'rgba(128,128,128,.12)',
+        cAc=V('--accent')||'#0071e3', cCd=V('--card')||'#ffffff';
+
+  const PL=2, PR=58, PT=7, PB=17;            // rechts die Preisachse, unten die Zeitachse
+  const iw=w-PL-PR, ih=h-PT-PB;
+  if(!(iw>30&&ih>30)) return;
+
+  const px=chPrice(), sl=chSL();
+  // Offene Positionen auf DIESEM Symbol -- erst gebraucht fuer die Spanne, danach fuer die
+  //   Linien. Genau dafuer ist der Chart da: den eigenen Stop im Bild sehen statt nur als
+  //   Zahl in einer Karte.
+  const sy=$('oSym')?$('oSym').value:'';
+  const pos=(LASTSTATE&&Array.isArray(LASTSTATE.pos))
+            ?LASTSTATE.pos.filter(o=>o&&o.sym===sy):[];
+  let lo=Infinity, hi=-Infinity;
+  for(let i=0;i<bars.length;i++){ const b=bars[i];
+    if(b[3]<lo) lo=b[3]; if(b[2]>hi) hi=b[2]; }
+  if(px){ if(px.bid<lo) lo=px.bid; if(px.bid>hi) hi=px.bid; }
+  if(!(hi>lo)) hi=lo+(lo?Math.abs(lo)*1e-4:1);
+  // Marken duerfen die Spanne aufziehen -- aber nicht unbegrenzt, sonst macht EIN Vertipper
+  //   (43900 statt 1,0900 auf EURUSD) aus 200 Kerzen einen Strich, und der Chart zeigt
+  //   nichts mehr, gerade wenn man ihn braucht: beim Pruefen eines falschen Stops.
+  //   Zwei Weiten mit Absicht: die Marken einer OFFENEN Position kommen vom Server und
+  //   gehoeren ins Bild, auch wenn sie weit weg liegen -- wer eine Position haelt, will
+  //   genau diese Linien sehen. Der GETIPPTE Stop bekommt die enge Grenze, denn dort
+  //   entstehen Vertipper.
+  const g0=hi-lo;
+  const widen=(v,f)=>{ v=Number(v); if(!isFinite(v)||v<=0) return;
+    if(v>lo-g0*f&&v<hi+g0*f){ if(v<lo) lo=v; if(v>hi) hi=v; } };
+  // Einstieg und Stop duerfen weit aufziehen -- das sind die beiden Marken, an denen
+  //   entschieden wird. Das ZIEL nur maessig: auf M1 liegt es oft zehn Kerzenspannen
+  //   entfernt, und es dafuer ins Bild zu zwingen drueckt die Kerzen zu einem Band
+  //   zusammen. Liegt es draussen, heftet hline() es als Pfeil an den Rand -- sichtbar
+  //   bleibt es also so oder so.
+  for(let i=0;i<pos.length;i++){ widen(pos[i].open,3); widen(pos[i].sl,3); widen(pos[i].tp,0.8); }
+  if(sl) widen(sl.px,0.5);
+  const pad=(hi-lo)*0.06||1; lo-=pad; hi+=pad;
+  const span=hi-lo;
+  const Y=v=>PT+ih-((v-lo)/span)*ih;
+  const dg=(CH.dg!=null?CH.dg:(px?px.dg:2));
+  CH.geo={lo:lo,hi:hi,PT:PT,ih:ih,PL:PL,iw:iw,dg:dg};
+
+  // Preise auf der Achse bewusst OHNE Tausendertrennung und ohne Locale: eine Achse mit
+  //   drei verschiedenen Trennzeichen je Sprache ist Laerm, und die Mono-Ziffern stehen
+  //   so sauber untereinander. Betraege im Rest der Seite bleiben lokalisiert.
+  const fx=v=>v.toFixed(dg);
+  g.textBaseline='middle';
+  g.font='600 10px '+MONO;
+  for(let k=0;k<=4;k++){
+    const v=lo+span*k/4, y=Math.round(Y(v))+0.5;
+    g.strokeStyle=cLn; g.lineWidth=1;
+    g.beginPath(); g.moveTo(PL,y); g.lineTo(PL+iw,y); g.stroke();
+    g.fillStyle=cTx; g.textAlign='left'; g.fillText(fx(v),PL+iw+5,y);
+  }
+
+  const cw=iw/bars.length, bw=Math.max(1,Math.min(15,cw*0.7));
+  for(let i=0;i<bars.length;i++){
+    const b=bars[i], x=Math.round(PL+cw*(i+0.5))+0.5;
+    const col=(b[4]>=b[1])?cUp:cDn;
+    g.strokeStyle=col; g.fillStyle=col; g.lineWidth=1;
+    g.beginPath(); g.moveTo(x,Y(b[2])); g.lineTo(x,Y(b[3])); g.stroke();
+    const yo=Y(b[1]), yc=Y(b[4]);
+    g.fillRect(Math.round(x-bw/2),Math.round(Math.min(yo,yc)),
+               Math.max(1,Math.round(bw)),Math.max(1,Math.round(Math.abs(yc-yo))));
+  }
+
+  // Zeitachse in BROKER-Zeit, wenn der EA sie mitgeschickt hat: das ist die Zeit, die im
+  //   Terminal daneben steht und nach der der Handelstag zaehlt. Ohne EA-Kerzen bleibt
+  //   nur UTC, und dann sagt die Fusszeile auch UTC.
+  const off=(CH.src==='ea')?CH.tzoff*1000:0;
+  const p2=n=>(n<10?'0':'')+n;
+  const dayLab=(CH.tf==='H4'||CH.tf==='H1');
+  const every=Math.max(1,Math.floor(bars.length/Math.max(2,Math.min(6,Math.floor(iw/68)))));
+  g.fillStyle=cTx; g.textAlign='center'; g.font='600 9.5px '+MONO;
+  for(let i=bars.length-1;i>=0;i-=every){
+    const x=PL+cw*(i+0.5);
+    if(x<14||x>PL+iw-10) continue;
+    const d=new Date(bars[i][0]+off);
+    g.fillText(dayLab?(p2(d.getUTCDate())+'.'+p2(d.getUTCMonth()+1)+'.')
+                    :(p2(d.getUTCHours())+':'+p2(d.getUTCMinutes())),x,h-PB/2+1);
+  }
+
+  // Waagerechte Linie mit Fahne auf der Preisachse. Die Beschriftung steht LINKS im Bild
+  //   und auf einem FARBIGEN Plaettchen: ohne das stand das Wort "Stop" bei ungluecklichem
+  //   Kursverlauf mitten auf einer roten Kerze und war nicht mehr zu lesen -- ausgerechnet
+  //   die Linie, derentwegen dieser Chart gebaut wurde.
+  function chip(x,y,txt,col,fg){
+    g.font='700 9.5px '+MONO; g.textAlign='left'; g.textBaseline='middle';
+    const w2=g.measureText(txt).width+8;
+    g.fillStyle=col; g.fillRect(x,y-7,w2,14);
+    g.fillStyle=fg||'#ffffff'; g.fillText(txt,x+4,y);
+    return w2;
+  }
+  // Liegt eine Marke AUSSERHALB der Spanne, verschwindet sie sonst spurlos -- und eine
+  //   Stop-Linie, die man nicht sieht, haelt man leicht fuer nicht gesetzt. Also an den
+  //   Rand heften, mit Pfeil und Preis: die Angabe bleibt, nur der Ort ist genaehert.
+  function hline(v,col,lab,dash,solidLab){
+    v=Number(v); if(!isFinite(v)||v<=0) return;
+    const y=Y(v);
+    if(y<PT-1||y>PT+ih+1){
+      if(!lab) return;
+      const up=y<PT, ey=up?PT+7:PT+ih-7;
+      chip(PL+4,ey,(up?'\u25b2 ':'\u25bc ')+lab+' '+fx(v),col,cCd);
+      return;
+    }
+    g.save();
+    g.strokeStyle=col; g.lineWidth=1; if(dash) g.setLineDash(dash);
+    g.beginPath(); g.moveTo(PL,Math.round(y)+0.5); g.lineTo(PL+iw,Math.round(y)+0.5); g.stroke();
+    g.restore();
+    const tx=fx(v);
+    g.font='700 10px '+MONO; g.textAlign='left'; g.textBaseline='middle';
+    const fw=Math.min(PR-2,g.measureText(tx).width+9);
+    g.fillStyle=col; g.fillRect(PL+iw+1,y-7.5,fw,15);
+    g.fillStyle=solidLab||'#ffffff'; g.fillText(tx,PL+iw+5,y);
+    if(lab) chip(PL+4,y-11,lab,col,cCd);
+  }
+
+  for(let i=0;i<pos.length;i++){
+    const o=pos[i];
+    hline(Number(o.open),cAc,t('chart.lab.entry'),[5,4]);
+    hline(Number(o.sl),cDn,t('chart.lab.sl'),null);
+    hline(Number(o.tp),cUp,t('chart.lab.tp'),null);
+  }
+  if(px) hline(px.bid,cTx,'',[2,3],cCd);
+  if(sl) hline(sl.px,cDn,sl.armed?t('chart.lab.armed'):t('chart.lab.slPlan'),[7,5]);
+
+  // Fadenkreuz
+  let readBar=bars[bars.length-1], readPx=null;
+  if(CH.cross){
+    const i=Math.max(0,Math.min(bars.length-1,Math.floor((CH.cross.x-PL)/cw)));
+    readBar=bars[i];
+    const x=Math.round(PL+cw*(i+0.5))+0.5;
+    const cy=Math.max(PT,Math.min(PT+ih,CH.cross.y));
+    g.save(); g.strokeStyle=cTx; g.lineWidth=1; g.setLineDash([3,3]);
+    g.beginPath(); g.moveTo(x,PT); g.lineTo(x,PT+ih); g.stroke();
+    g.beginPath(); g.moveTo(PL,Math.round(cy)+0.5); g.lineTo(PL+iw,Math.round(cy)+0.5); g.stroke();
+    g.restore();
+    readPx=lo+(1-(cy-PT)/ih)*span;
+    const tx=fx(readPx);
+    g.font='700 10px '+MONO; g.textAlign='left'; g.textBaseline='middle';
+    const fw=Math.min(PR-2,g.measureText(tx).width+9);
+    g.fillStyle=cTx; g.fillRect(PL+iw+1,cy-7.5,fw,15);
+    g.fillStyle=cCd; g.fillText(tx,PL+iw+5,cy);
+  }
+  chOhlc(readBar,readPx,dg,off);
+}
+
+// Die Fusszeile nennt die Kerze, auf der das Fadenkreuz steht -- ohne Fadenkreuz die
+//   letzte. Dazu die Zeitzone, in der die Achse beschriftet ist: eine Uhrzeit ohne Zone
+//   ist in diesem Werkzeug keine Angabe, sondern eine Vermutung.
+function chOhlc(b,cross,dg,off){
+  const el=$('cOhlc'); if(!el) return;
+  if(!b){ el.textContent='—'; return; }
+  const d=(dg==null?2:dg), p2=n=>(n<10?'0':'')+n;
+  const dt=new Date(b[0]+(off||0));
+  // Das Datum nur bei H1/H4: auf M1 bis M30 steht in der Zeile ohnehin der heutige Tag,
+  //   und am Telefon kostete es die dritte Zeile -- die Fusszeile war hoeher als noetig.
+  const when=((CH.tf==='H1'||CH.tf==='H4')
+              ?p2(dt.getUTCDate())+'.'+p2(dt.getUTCMonth()+1)+'. ':'')
+            +p2(dt.getUTCHours())+':'+p2(dt.getUTCMinutes());
+  const zone=(CH.src==='ea')?t('chart.zone.broker'):t('chart.zone.utc');
+  el.textContent=when+' '+zone+'  O '+b[1].toFixed(d)+'  H '+b[2].toFixed(d)
+                +'  L '+b[3].toFixed(d)+'  C '+b[4].toFixed(d)
+                +(cross!=null?'   ·  '+cross.toFixed(d):'');
+}
+
+// Tippen setzt den Stop-Preis. Das ist der eine Griff, den MetaTrader am Telefon nicht
+//   hat -- und er kann strukturell KEINE Order ausloesen: er beschreibt ein Eingabefeld,
+//   mehr nicht. Was danach passiert, bleibt Knopf, Rueckfrage und EA-Pruefung.
+//   Geschrieben wird SICHTBAR: die Fusszeile nennt den gesetzten Preis zwei Sekunden
+//   lang, damit ein versehentlicher Tipper nicht unbemerkt eine Zahl austauscht.
+function chTapSL(p){
+  const geo=CH.geo; if(!geo) return;
+  const el=$('oSL'); if(!el||el.disabled) return;
+  const y=Math.max(geo.PT,Math.min(geo.PT+geo.ih,p.y));
+  const v=geo.lo+(1-(y-geo.PT)/geo.ih)*(geo.hi-geo.lo);
+  if(!isFinite(v)||v<=0) return;
+  // Mit Komma, wenn die Sprache Komma schreibt: parseNum() nimmt beides, aber was im Feld
+  //   steht, soll aussehen wie das, was der Nutzer selbst getippt haette -- und der
+  //   Hinweis daneben muss DIESELBE Zahl nennen, sonst liest man zwei Preise.
+  const s=v.toFixed(geo.dg), shown=(numLoc()==='de-DE')?s.replace('.',','):s;
+  el.value=shown;
+  paintQuote(LASTSTATE);
+  const hint=$('cHint');
+  if(hint){
+    hint.textContent=t('chart.hint.set',{px:shown}); hint.classList.add('set');
+    clearTimeout(CH.ht);
+    CH.ht=setTimeout(function(){ hint.textContent=t('chart.hint.tap');
+      hint.classList.remove('set'); },2400);
+  }
+  chPaint();
+}
+
+(function(){
+  const wrap=$('cWrap'); if(!wrap) return;
+  let down=null, moved=false;
+  function at(ev){
+    const r=wrap.getBoundingClientRect();
+    const p=(ev.touches&&ev.touches[0])||(ev.changedTouches&&ev.changedTouches[0])||ev;
+    return {x:p.clientX-r.left,y:p.clientY-r.top};
+  }
+  function start(ev){ down=at(ev); moved=false; CH.cross=down; chPaint(); }
+  function move(ev){
+    const p=at(ev);
+    if(down&&(Math.abs(p.x-down.x)>7||Math.abs(p.y-down.y)>7)) moved=true;
+    CH.cross=p; chPaint();
+  }
+  function end(ev){
+    const was=down, m=moved; down=null; moved=false;
+    // Ein WISCHEN ist ein Blick, kein Setzen. Nur ein ruhiger Tipp schreibt.
+    if(was&&!m) chTapSL(was);
+    if(ev&&String(ev.type).indexOf('touch')===0){
+      // Sonst schickt der Browser gleich noch einen Mausklick hinterher -- derselbe
+      //   Tipp wuerde zweimal gelten, und das Fadenkreuz bliebe nach dem Loslassen
+      //   fuer immer im Bild stehen.
+      if(was&&!m&&ev.cancelable) ev.preventDefault();
+      CH.cross=null; chPaint();
+    }
+  }
+  wrap.addEventListener('mousedown',start);
+  wrap.addEventListener('mousemove',function(ev){ if(down) move(ev); else { CH.cross=at(ev); chPaint(); } });
+  wrap.addEventListener('mouseleave',function(){ down=null; moved=false; CH.cross=null; chPaint(); });
+  wrap.addEventListener('mouseup',end);
+  wrap.addEventListener('touchstart',start,{passive:true});
+  wrap.addEventListener('touchmove',move,{passive:true});
+  wrap.addEventListener('touchend',end);
+})();
+
+window.addEventListener('resize',function(){ clearTimeout(CH.rt); CH.rt=setTimeout(chPaint,120); });
+document.addEventListener('visibilitychange',function(){ if(!document.hidden) chLoad(true); });
+setInterval(function(){ chLoad(false); },2500);
+setInterval(chPaint,500);
+
 async function tick(){
   let ok=false;
   try{
