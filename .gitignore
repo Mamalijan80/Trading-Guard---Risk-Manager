@@ -19,6 +19,10 @@ Mamal_*.png
 *.ex4
 *.ex5
 
+# Protokoll des Autostarts (MamalCockpit.vbs). Enthaelt Startzeiten und
+# Serverausgaben eines konkreten Rechners - gehoert niemandem ausser ihm.
+cockpit/autostart.log
+
 # --- Arbeitsreste --------------------------------------------------------------
 *.bak
 *.bak2

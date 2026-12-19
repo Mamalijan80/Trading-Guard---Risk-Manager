@@ -72,6 +72,14 @@ login belongs to the setup, not to the nice-to-haves. Put a *shortcut* to `Mamal
 `shell:startup`, never a copy: a copy has a path baked into one machine, which is how the old
 autostart was lost in the move to the VPS in the first place.
 
+The script waits for two things before it starts the server, and both exist because of this page:
+`server.js` itself, and — when `MAMAL_BIND` names anything but loopback — the moment that address
+actually sits on an adapter. A tailnet address appears *after* the login, so without that wait node
+dies of `EADDRNOTAVAIL` in a hidden window, and the reboot you were guarding against leaves you
+unguarded. Afterwards the server runs in a restart loop with a growing pause. Everything it prints,
+and every restart, goes to `autostart.log` beside the script — read that file first when the
+cockpit is missing after a reboot.
+
 **No public port is opened.** On a tailnet the cockpit listens on the Tailscale address; the
 Windows firewall needs no inbound rule for the internet, and there is no login page for strangers
 to hammer. `tailscale cert <name>` writes a real certificate, so the phone gets HTTPS without a
