@@ -235,7 +235,7 @@ extern double InpRiskMaxPct          = 1.00;  // upper limit the selector allows
 #define GV_EFF_REQSL     "RG_EFF_REQSL"      // R7 SL mandatory (once on -> cannot be switched off intraday)
 #define GV_EFF_REQTP     "RG_EFF_REQTP"      // R7 TP-Pflicht
 #define GV_EFF_CORR      "RG_EFF_CORR"       // R17 correlation cap on/off
-#define EA_VER           "0.73"             // ONE version source (log print + cockpit JSON) — increment here
+#define EA_VER           "0.77"             // ONE version source (log print + cockpit JSON) — increment here
 #define PFX              "MMT_"
 #define SLLINE           "MMT_slline"
 #define TPLINE           "MMT_tpline"      // v0.46: optional, draggable TP line (InpTpLine); otherwise auto TP from InpRR
@@ -260,6 +260,19 @@ extern double InpRiskMaxPct          = 1.00;  // upper limit the selector allows
 //   Quittungen. Damit gibt es keinen Schreibkonflikt, den man aufloesen muesste.
 #define COCKPIT_CMDQ     "mamal_cmdq.txt"               // v0.73: Warteschlange, eine Zeile je Befehl (nur das Cockpit schreibt)
 #define COCKPIT_ACK      "mamal_ack.csv"                // v0.73: Quittungen (nur der EA schreibt)
+// v0.77: Kerzen fuer den Chart im Cockpit. BEWUSST EIN EIGENER WEG, NICHT DIE
+//   BEFEHLS-WARTESCHLANGE. Jeder Klick auf eine Zeiteinheit waere dort ein Eintrag mit
+//   Quittung, Protokollzeile und einer GlobalVariable gegen Doppelausfuehrung. Nach einer
+//   Stunde Chartgucken stuenden hunderte Ansichtswuensche zwischen den Orders, und ein
+//   Kanal, dessen ganzer Wert darin besteht, dass JEDE Zeile Rechenschaft ablegt, verliert
+//   ihn, wenn man Belangloses hineinschuettet. Diese beiden Dateien koennen prinzipiell
+//   kein Geld bewegen, egal was drinsteht.
+//   Ein Schreiber je Datei, wie ueberall hier: das Cockpit schreibt nur den Wunsch, der EA
+//   nur die Kerzen.
+#define COCKPIT_BARQ     "mamal_chartreq.txt"           // v0.77: Wunsch (nur das Cockpit schreibt): Symbol|Zeiteinheit|Anzahl|Stempel
+#define COCKPIT_BARS     "mamal_bars.csv"               // v0.77: Kerzen (nur der EA schreibt)
+#define COCKPIT_BARS_TMP "mamal_bars.tmp"               // atomar wie beim Zustand: erst tmp, dann FileMove
+#define CHARTREQ_IDLE_SEC 300                           // schaut 5 min niemand hin, wird nichts mehr geschrieben
 #define GV_CMD_PREFIX    "RG_CMD_"                      // v0.73: erledigte Befehls-IDs, ueberleben Neustart und Recompile
 #define GV_SYM_PREFIX    "RG_SYM_"                      // v0.73: welche Symbole eine lebende Instanz haben
 #define LOCKSALT         "MMT-ls-7731"                  // HMAC-light salt for the lockstate checksum
@@ -1303,6 +1316,101 @@ void TrackSLTP()
 
 //--- v0.26: cockpit bridge (DLL-free) — live state as JSON in MQL4/Files, a local server serves the localhost page from it ---
 string JB(bool b){ return b?"true":"false"; }
+// ============================================================================
+//  v0.77: Kerzen fuer den Chart im Cockpit
+// ============================================================================
+//  WARUM DER MASTER UND NICHT DIE SYMBOL-INSTANZ: ProcessCmdQueue() verteilt
+//  symbolgebundene Auftraege an die Instanz, die auf GENAU diesem Chart laeuft.
+//  Fuer Kerzen waere das falsch — wer EURUSD sehen will, hat dort in aller Regel
+//  keine Instanz, und der Wunsch verhungerte stillschweigend. iClose() darf
+//  jede Instanz fuer jedes Symbol lesen, also schreibt der Master, der ohnehin
+//  schon den Zustand schreibt.
+//
+//  WARUM EIN STEMPEL IM WUNSCH: ohne ihn schriebe der EA die Datei bis in alle
+//  Ewigkeit alle zwei Sekunden neu, auch wenn das Cockpit laengst zu ist. Das
+//  Cockpit frischt den Stempel bei jeder Abfrage auf; bleibt er fuenf Minuten
+//  stehen, schaut niemand hin und es wird nichts geschrieben.
+//
+//  WARUM SERVERZEIT PLUS VERSATZ: iTime() liefert die Zeitrechnung des BROKERS,
+//  nicht UTC. Wer den Chart neben das Terminal legt, will dieselbe Achse sehen —
+//  also wird die Brokerzeit unveraendert ausgeliefert und der Versatz zu UTC in
+//  die Kopfzeile geschrieben. Dann kann die Oberflaeche beides, ohne zu raten.
+//
+//  WARUM "loading" EINE EIGENE SPALTE IST: iClose() auf ein Symbol oder eine
+//  Zeiteinheit, die im Terminal noch nie offen war, liefert beim ersten Aufruf
+//  nichts und Fehler 4066 — MT4 holt die Historie dann erst beim Broker. Ohne
+//  diese Spalte saehe das aus wie ein kaputter Chart, ist aber nur Geduld.
+int PeriodFromStr(string s)
+{
+   StringToUpper(s);
+   if(s=="M1")  return PERIOD_M1;
+   if(s=="M5")  return PERIOD_M5;
+   if(s=="M15") return PERIOD_M15;
+   if(s=="M30") return PERIOD_M30;
+   if(s=="H1")  return PERIOD_H1;
+   if(s=="H4")  return PERIOD_H4;
+   if(s=="D1")  return PERIOD_D1;
+   if(s=="W1")  return PERIOD_W1;
+   if(s=="MN")  return PERIOD_MN1;
+   return 0;                                            // unbekannt -> es wird nichts geschrieben
+}
+
+void WriteChartBars()
+{
+   if(!InpCockpit) return;
+   if(!FileIsExist(COCKPIT_BARQ)) return;                // niemand will einen Chart
+
+   int h=FileOpen(COCKPIT_BARQ,FILE_READ|FILE_TXT|FILE_ANSI|FILE_SHARE_READ|FILE_SHARE_WRITE);
+   if(h==INVALID_HANDLE) return;                         // belegt — naechster Zyklus, nichts geht verloren
+   string line=FileReadString(h);
+   FileClose(h);
+
+   string f[]; int n=StringSplit(line,(ushort)124,f);    // 124 = senkrechter Strich, wie in der Warteschlange
+   if(n<2) return;
+   string sym=f[0];
+   string tfs=f[1];
+   int    per =PeriodFromStr(tfs);
+   int    want=(n>=3)?(int)StringToInteger(f[2]):200;
+   datetime issued=(n>=4)?(datetime)StringToInteger(f[3]):0;
+   if(StringLen(sym)==0 || per<=0) return;
+   if(want<20)  want=20;
+   if(want>500) want=500;                                // Deckel: die Datei entsteht alle 2 s neu
+
+   datetime nowUtc=TimeGMT();
+   if(issued>0 && nowUtc>0 && (int)(nowUtc-issued)>CHARTREQ_IDLE_SEC) return;
+
+   ResetLastError();
+   int have=iBars(sym,per);
+   int err=GetLastError();
+   bool loading=(have<=0 || err==4066 || err==4073);
+   if(have<0) have=0;
+   if(have>want) have=want;
+
+   int dg=(int)MarketInfo(sym,MODE_DIGITS); if(dg<=0) dg=5;
+   int tzoff=(nowUtc>0)?(int)(TimeCurrent()-nowUtc):0;
+
+   string body="";
+   for(int i=have-1;i>=0;i--)                            // aelteste zuerst, damit die Oberflaeche nicht drehen muss
+   {
+      datetime bt=iTime(sym,per,i);
+      if(bt<=0) continue;
+      double bo=iOpen(sym,per,i), bh=iHigh(sym,per,i), bl=iLow(sym,per,i), bc=iClose(sym,per,i);
+      if(bc<=0) continue;                                // Luecke in der Historie -> ueberspringen, nicht als 0 ausliefern
+      body=body+IntegerToString((int)bt)+";"+DoubleToString(bo,dg)+";"+DoubleToString(bh,dg)
+               +";"+DoubleToString(bl,dg)+";"+DoubleToString(bc,dg)+"\r\n";
+   }
+
+   // Kopfzeile: Symbol, Zeiteinheit, geliefert, laedt noch, Versatz zu UTC, Nachkommastellen.
+   string head="#"+sym+";"+tfs+";"+IntegerToString(have)+";"+(loading?"1":"0")+";"
+              +IntegerToString(tzoff)+";"+IntegerToString(dg)+"\r\n";
+
+   int w=FileOpen(COCKPIT_BARS_TMP,FILE_WRITE|FILE_TXT|FILE_ANSI);
+   if(w==INVALID_HANDLE) return;
+   FileWriteString(w,head+body);
+   FileClose(w);
+   FileMove(COCKPIT_BARS_TMP,0,COCKPIT_BARS,FILE_REWRITE);   // atomar ersetzen -> kein halb gelesener Chart
+}
+
 void WriteCockpit()
 {
    double eq=AccountEquity(), bal=AccountBalance();
@@ -2942,7 +3050,9 @@ void Cycle()
    if(now - g_lastPanelMs >= (uint)InpPanelMs){ g_lastPanelMs=now; DrawPanel(dailyDDpct,totalDDpct,tradingDisabled); }
    WriteLockstate();   // keep the lockstate mirror current (only on change -> disk; fail-closed .dat, independent of the GV flush)
    if(g_gvDirty && !IsTradeContextBusy()){ GlobalVariablesFlush(); g_gvDirty=false; }   // v0.22: ONE bundled flush per cycle instead of up to 4 synchronous ones; v0.23: do not flush during a trade op (the .dat mirror above stays the crash-safe fail-closed lock persistence, the flush comes next cycle)
-   if(InpCockpit && GetTickCount()-g_lastCockpitMs>=2000){ g_lastCockpitMs=GetTickCount(); WriteCockpit(); }   // v0.26/v0.37: live state for the cockpit every 2s. NO IsTradeContextBusy gate — WriteCockpit only does file I/O, never touches the trade thread (otherwise the JSON went stale while the context was busy, e.g. close-queue retries)
+   // v0.77: WriteChartBars() im selben Takt und an derselben Stelle — beide machen nur
+   //   Datei-E/A, beide laufen nur im Master, und beide sollen denselben Augenblick zeigen.
+   if(InpCockpit && GetTickCount()-g_lastCockpitMs>=2000){ g_lastCockpitMs=GetTickCount(); WriteCockpit(); WriteChartBars(); }   // v0.26/v0.37: live state for the cockpit every 2s. NO IsTradeContextBusy gate — WriteCockpit only does file I/O, never touches the trade thread (otherwise the JSON went stale while the context was busy, e.g. close-queue retries)
    // v0.39: Dashboard-Kommando (Tighten-Only). Einzig erlaubtes Kommando: "endday" = freiwillige Selbstsperre
    //   until server midnight. Loosening is IN PRINCIPLE impossible over this channel (only setting a lock).
    if(FileIsExist(COCKPIT_CMD))

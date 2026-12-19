@@ -57,7 +57,7 @@ const auth  = require('./auth');
 // Diese Konstante ist ab hier die einzige Quelle. Sie geht in die Startausgabe, in /state
 // und von dort in die Fusszeile. Beim Hochzaehlen NUR hier anfassen — package.json traegt
 // dieselbe Nummer, und cockpit/vercheck.py haelt beide zusammen.
-const SRV_VER = '0.76';
+const SRV_VER = '0.77';
 
 // PORT ohne Praefix ist die Konvention der PaaS-Anbieter (Railway, Heroku, Fly) — sie geben
 // den Port vor. MAMAL_PORT hat Vorrang, damit lokal nichts kippt.
@@ -837,6 +837,51 @@ function barsFor(acct, sym, tf, n) {
   return out.slice(-want);
 }
 
+// ── v0.77: Kerzen vom EA, wenn es sie gibt ──────────────────────────────────
+// Der Rekorder oben bleibt, er ist der Rueckfall: solange ein aelterer EA laeuft, und
+// auf dem Relay, wo ueberhaupt kein MetaTrader steht. Liegen echte Balken vor, gewinnen
+// sie — sie haben Historie ab Tag eins statt ab Einschaltzeitpunkt.
+//
+// EIN SCHREIBER JE DATEI, wie ueberall hier: das Cockpit schreibt nur den Wunsch, der EA
+// nur die Kerzen. Der Stempel darin ist kein Schmuck — ohne ihn schriebe der EA die Datei
+// bis in alle Ewigkeit alle zwei Sekunden neu, auch wenn niemand mehr hinsieht.
+function askChart(acct, sym, tf, n) {
+  if (RELAY_ROOT) return false;                  // dort liest kein MetaTrader mit
+  const dir = dirForAccount(acct);
+  if (!dir) return false;
+  try {
+    fs.writeFileSync(path.join(dir, 'mamal_chartreq.txt'),
+                     sym + '|' + tf + '|' + n + '|' + Math.floor(Date.now() / 1000) + '\n', 'latin1');
+    return true;
+  } catch (e) { return false; }
+}
+
+// iTime() liefert BROKERZEIT, der Rekorder oben UTC. Zwei Quellen auf zwei Zeitachsen
+//   waeren ein Chart, der beim Quellenwechsel springt — deshalb wird hier alles auf
+//   UTC-Millisekunden gebracht. Der Versatz steht in der Kopfzeile und geht mit hinaus,
+//   damit die Oberflaeche die Brokerzeit anzeigen kann, ohne sie zu erraten.
+function eaBars(acct, sym, tf, want) {
+  const dir = dirForAccount(acct);
+  if (!dir) return null;
+  let lines;
+  try { lines = fs.readFileSync(path.join(dir, 'mamal_bars.csv'), 'latin1').split(/\r?\n/).filter(Boolean); }
+  catch (e) { return null; }
+  if (!lines.length || lines[0].charAt(0) !== '#') return null;
+  const hd = lines[0].slice(1).split(';');
+  // Die Datei beantwortet IMMER nur den letzten Wunsch. Passt sie nicht zur Frage, ist
+  //   der EA noch nicht umgeschwenkt — dann lieber den Rekorder zeigen als fremde Kerzen.
+  if (hd[0] !== sym || String(hd[1] || '').toUpperCase() !== tf) return null;
+  const tzoff = Number(hd[4]) || 0;
+  const bars = [];
+  for (const l of lines.slice(1)) {
+    const c = l.split(';');
+    const t = Number(c[0]), o = Number(c[1]), h = Number(c[2]), lo = Number(c[3]), cl = Number(c[4]);
+    if (!(t > 0) || !isFinite(o) || !isFinite(cl)) continue;
+    bars.push([(t - tzoff) * 1000, o, h, lo, cl]);
+  }
+  return { bars: bars.slice(-want), loading: hd[3] === '1', tzoff, digits: Number(hd[5]) || null };
+}
+
 // ===== v0.62: Trade-Akte =====================================================
 // Builds a complete file out of the journal lines of ONE ticket and formulates
 // a plain-text summary from it — including the question whether moving
@@ -1362,9 +1407,21 @@ function handler(req, res) {
     //   Markt steht nicht mehr in quotes, seine Historie aber sehr wohl.
     if (syms.indexOf(sym) < 0 && !fs.existsSync(barFile(acct, sym)))
       return sendJson(res, { ok: false, error: 'unbekanntes Symbol ' + sym, symbols: syms });
-    return sendJson(res, { ok: true, sym, tf, tfs: Object.keys(TF_MIN), symbols: syms,
-                           quote: (st && st.quotes && st.quotes[sym]) || null,
-                           bars: barsFor(acct, sym, tf, Number(u.searchParams.get('n'))) });
+    const want = Math.min(500, Math.max(20, Number(u.searchParams.get('n')) || 200));
+    // Erst fragen, dann schauen: beim ersten Aufruf liegt noch nichts vor, bei jedem
+    //   weiteren frischt der Wunsch den Stempel auf und haelt den EA am Schreiben.
+    const asked = askChart(acct, sym, tf, want);
+    const ea = eaBars(acct, sym, tf, want);
+    const body = { ok: true, sym, tf, tfs: Object.keys(TF_MIN), symbols: syms,
+                   quote: (st && st.quotes && st.quotes[sym]) || null };
+    if (ea && ea.bars.length) {
+      return sendJson(res, Object.assign(body, { src: 'ea', bars: ea.bars,
+                                                 loading: ea.loading, tzoff: ea.tzoff, digits: ea.digits }));
+    }
+    // Kein EA-Stand: der Rekorder springt ein. 'pending' sagt der Oberflaeche, dass
+    //   gerade gefragt wurde — sie darf gleich nochmal nachsehen statt aufzugeben.
+    return sendJson(res, Object.assign(body, { src: 'rec', bars: barsFor(acct, sym, tf, want),
+                                               loading: !!(ea && ea.loading), pending: asked }));
   }
   if (p === '/accounts')  return sendJson(res, accountsList());
   // v0.45-fix (Verify): filter FIRST, cap AFTERWARDS. Before, slice(-80) cut into the raw data, so that
