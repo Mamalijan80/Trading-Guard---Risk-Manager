@@ -417,7 +417,7 @@
      Die Hoehe steht in PIXELN und nicht in vh: auf dem Telefon aendert sich vh,
      sobald die Adressleiste ein- oder ausfaehrt -- der Chart haette bei jedem
      Scrollen die Groesse gewechselt und bei jedem Wechsel neu zeichnen muessen. */
-  .chart{margin-top:14px;background:var(--card2);border:1px solid var(--line);
+  .chart{margin:0 0 14px;background:var(--card2);border:1px solid var(--line);
     border-radius:12px;overflow:hidden}
   .chead{display:flex;align-items:center;gap:8px;padding:8px 9px;
     border-bottom:1px solid var(--line2)}
@@ -446,6 +446,7 @@
   .cfoot .hint.set{color:var(--accent);font-weight:650}
   @media (max-width:560px){
     .cwrap{height:240px}
+    body.cfull .cwrap{height:auto}
     .cfoot{font-size:10px}
     .cfoot .hint{font-size:10.5px}
   }
@@ -456,6 +457,79 @@
      Niederlagen gemacht hat. */
   html[dir="rtl"] .ctfs{direction:ltr}
   html[dir="rtl"] .cfoot{direction:ltr}
+
+  /* ==== v0.83: Chart oben, Restzeit, Ziel-Linie, Vollbild, Profi-Ansicht =========
+     Der Chart steht jetzt ZUOBERST in der Karte, und der Symbolwaehler sitzt in
+     seinem Kopf. Grund ist die Reihenfolge, in der am Telefon wirklich gearbeitet
+     wird: erst sehen, wo der Preis steht, dann den Stop setzen, dann druecken.
+     Vorher lagen zwei Eingabefelder davor, und der Chart war beim Oeffnen der
+     Karte gar nicht im Bild. */
+  .chead{flex-wrap:wrap}
+  .crow1{display:flex;align-items:center;gap:7px;width:100%}
+  .csym{flex:1;min-width:0;border:1px solid var(--line);background:var(--card);
+    color:var(--txt);border-radius:8px;padding:7px 8px;cursor:pointer;
+    font:650 13px/1.1 var(--font)}
+  .csym:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  /* Restzeit der laufenden Kerze. Mono, damit die Ziffern beim Herunterzaehlen
+     nicht springen. In den letzten Sekunden rot: dann aendert der Schluss die
+     Aussage des Bildes, und wer auf eine Kerze wartet, wartet genau darauf. */
+  .ccd{font:700 11.5px/1 var(--mono);color:var(--txt2);padding:5px 6px;min-width:50px;
+    text-align:center;border:1px solid var(--line);border-radius:6px;white-space:nowrap;
+    cursor:help}
+  .ccd.soon{color:var(--crit);border-color:var(--crit)}
+  .ccd.off{color:var(--txt3)}
+  /* ---- Zeichenwerkzeuge ---------------------------------------------------- */
+  .ctools{display:flex;gap:3px;align-items:center;flex-wrap:wrap;padding:6px 9px;
+    border-bottom:1px solid var(--line2)}
+  .ctools:empty{display:none}
+  .ctool{cursor:pointer;border:1px solid var(--line);background:var(--card);
+    color:var(--txt2);border-radius:8px;padding:6px 8px;white-space:nowrap;
+    font:600 11px/1 var(--font);-webkit-tap-highlight-color:transparent}
+  .ctool.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .ctool:disabled{opacity:.4;cursor:default}
+  .ctools .sp{flex:1}
+  /* ---- Vollbild ------------------------------------------------------------
+     Der Chart loest sich aus der Karte und deckt die Seite ab. Die beiden Knoepfe
+     unten sind KEINE zweite Orderlogik: sie druecken die vorhandenen, samt
+     Rueckfrage mit Zahlen und EA-Pruefung. Vorher wird das Vollbild verlassen,
+     damit die Quittung des Befehls nicht hinter dem Chart liegt -- ein Knopf,
+     dessen Antwort man nicht sieht, ist in einem Risikowerkzeug wertlos. */
+  body.cfull{overflow:hidden}
+  body.cfull .chart{position:fixed;inset:0;z-index:70;margin:0;border:0;border-radius:0;
+    display:flex;flex-direction:column;background:var(--card2)}
+  body.cfull .cwrap{height:auto;flex:1;min-height:0}
+  body.cfull .cact{display:flex}
+  .cact{display:none;gap:9px;padding:9px 10px;border-top:1px solid var(--line2);
+    padding-bottom:calc(9px + env(safe-area-inset-bottom))}
+  /* ---- Profi-Ansicht -------------------------------------------------------
+     Ausgeblendet wird nur STEHENDER Erklaerungstext. Alles, was einen ZUSTAND
+     meldet, bleibt: #oWarn, #oDWhy mit Sperrgrund, die Werte in .dread und die
+     Bestaetigung eines gesetzten Stops (.hint.set). Ein Risikowerkzeug, das auf
+     Knopfdruck seine Warnungen mit versteckt, waere eine Falle. */
+  body.pro .onote,
+  body.pro .gact .gnote,
+  body.pro .dread b,
+  body.pro .dwhy.tip,
+  body.pro .ex,
+  body.pro .cfoot .hint:not(.set):not(.tool){display:none !important}
+  /* Dieser Hinweis sagt, dass der Tipp gerade KEINEN Stop setzt. Abgeschnitten
+     waere das die halbe Aussage -- also als eigene Zeile und umbrechend. */
+  .cfoot .hint.tool{color:var(--warn);font-weight:650;white-space:normal;
+    flex-basis:100%;margin-left:0;text-align:left}
+  body.cdraw .cwrap{touch-action:none}
+  .hbtn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  /* Diese Medienregel steht mit Absicht HINTER den Grundregeln von .ctool. Lag sie
+     im alten Chart-Block weiter oben, gewann bei gleicher Spezifitaet die spaetere
+     Grundregel, und am Telefon rutschte der Papierkorb trotzdem in eine zweite
+     Reihe -- eine Regel, die aussieht, als gaelte sie, und es nicht tut. */
+  @media (max-width:560px){
+    /* Sieben Knoepfe muessen in EINE Zeile: eine zweite Reihe ueber dem Chart
+       kostet genau den Platz, der am Telefon fehlt. Der Dehnfugen-Halter faellt
+       dafuer weg -- mit ihm passte es um zwei Pixel nicht. */
+    .ctools{gap:2px;padding:5px 6px}
+    .ctool{padding:6px 5px;font-size:10.5px}
+    .ctools .sp{display:none}
+  }
 
   /* ==== v0.81: was am Telefon seitlich aus dem Rahmen lief =====================
      Gemessen bei 390 px: die Journal-Tabelle war 525 px breit in einer 342 px
@@ -492,7 +566,11 @@
     .erow>*:nth-child(2){grid-column:1;grid-row:2}
     .erow>*:nth-child(3){grid-column:2;grid-row:2}
     .erow>*:nth-child(4){grid-column:3;grid-row:2}
-    .ehead{margin-bottom:2px}
+    /* NACHMITTAG ist als EIN Wort 82 px breit und passte bei 320 px nicht in seine
+       74-px-Spalte: die letzten Buchstaben waren abgeschnitten. Ein Wort, das nicht
+       umbrechen kann, braucht eine kleinere Schrift -- nicht mehr Platz, den es auf
+       diesem Geraet nicht gibt. */
+    .ehead{margin-bottom:2px;font-size:9.5px;letter-spacing:.02em}
     .ecell{padding:8px 4px}
     .ecell .n{font-size:12px}.ecell .c{font-size:9.5px}
 
@@ -661,6 +739,11 @@
       <option value="de">DE</option><option value="en">EN</option><option value="fa">فا</option>
     </select>
     <button id="themeBtn" class="hbtn" data-i18n-title="header.btn.theme.title" title="Hell/Dunkel umschalten">🌙</button>
+    <!-- v0.83: Erklaerungstexte aus. Blendet NUR stehenden Erklaerungstext aus,
+         niemals eine Warnung oder einen Zustand -- siehe body.pro im Stilblock. -->
+    <button id="proBtn" class="hbtn" type="button" aria-pressed="false"
+            data-i18n-title="header.btn.pro.title"
+            title="Erklärungstexte ein- oder ausblenden">💬</button>
     <button id="notifBtn" class="hbtn" data-i18n-title="header.btn.notif.title" title="Benachrichtigungen (Cooldown vorbei, Sperre, Ziel erreicht)">🔔</button>
     <button id="tradesBtn" class="hbtn" data-i18n-title="header.btn.trades.title" title="Trade-Akte: Einzelheiten, SL/TP-Chronik und Screenshots je Trade">📁</button>
     <!-- v0.73-fix: stand englisch in der deutschen Oberflaeche, obwohl
@@ -731,33 +814,35 @@
 
     <h2 data-i18n="h2.newPosition">Neue Position</h2>
     <div class="ocard" id="orderCard">
-      <div class="orow">
-        <div class="ofield">
-          <label for="oSym" data-i18n="order.label.symbol">Symbol</label>
-          <select id="oSym"></select>
-        </div>
-        <div class="ofield">
-          <label for="oSL" data-i18n="order.label.stop">Stop-Preis</label>
-          <input id="oSL" type="text" inputmode="decimal" autocomplete="off"
-                 data-i18n-ph="order.ph.stop" placeholder="z. B. 43900,00">
-        </div>
-      </div>
-      <div class="oquote" id="oQuote">—</div>
-      <div class="owarn" id="oWarn" style="display:none"></div>
-      <div class="orelay" id="oRelay" style="display:none"></div>
-      <!-- ==== v0.79: Live-Chart ======================================================
-           Steht zwischen Kurs und Abstandsleiter, und zwar mit Absicht: erst sehen, wo
-           der Preis steht, dann den Abstand waehlen, dann halten -- ohne Scroll
-           dazwischen. Am Telefon ist genau dieser Weg der ganze Unterschied.
+      <!-- ==== v0.79 / v0.83: Live-Chart =========================================
+           Steht ZUOBERST in der Karte, und der Symbolwaehler sitzt in seinem Kopf.
+           Das ist die Reihenfolge, in der am Telefon gearbeitet wird: sehen, wo der
+           Preis steht -- Stop setzen -- druecken. Vorher lagen zwei Eingabefelder
+           davor, und beim Oeffnen der Karte war der Chart gar nicht im Bild.
            Die Kerzen kommen aus /series und damit aus DEMSELBEN MetaTrader, der auch
            die Order ausfuehrt. Das ist der Grund, warum dieser Chart ueberhaupt gebaut
            wurde: ein Stop, den man auf einem fremden Chart abliest, ist auf dem Konto
-           ein anderer Preis. Welcher Weg gerade traegt, sagt #cSrc offen an. -->
-      <div class="chart" id="oChart" style="display:none">
+           ein anderer Preis. Welcher Weg gerade traegt, sagt #cSrc offen an.
+           KEIN display:none mehr am Element: der Symbolwaehler steckt darin, und der
+           darf nicht erst beim ersten chPaint() erscheinen. Verborgen wird der Chart
+           jetzt mit der ganzen Karte, wenn es nichts zu handeln gibt. -->
+      <div class="chart" id="oChart">
         <div class="chead">
+          <div class="crow1">
+            <select id="oSym" class="csym" data-i18n-title="order.label.symbol"
+                    title="Symbol" aria-label="Symbol"></select>
+            <span class="ccd" id="cCd" data-i18n-title="chart.close.title"
+                  title="Restzeit bis zum Schluss der laufenden Kerze">&mdash;</span>
+            <span class="csrc" id="cSrc">&mdash;</span>
+            <button class="ctool" id="cFull" type="button" aria-pressed="false"
+                    data-i18n-title="chart.full.title" title="Vollbild">&#9974;</button>
+          </div>
           <div class="ctfs" id="cTfs"></div>
-          <span class="csrc" id="cSrc">&mdash;</span>
         </div>
+        <!-- Werkzeugleiste: gezeichnet wird in (Zeit, Preis) und nicht in Pixeln,
+             damit eine Marke nach Zeiteinheitswechsel und Neuzeichnen dort bleibt,
+             wo sie im MARKT liegt. -->
+        <div class="ctools" id="cTools"></div>
         <div class="cwrap" id="cWrap">
           <canvas id="cCan"></canvas>
           <div class="cmsg" id="cMsg" data-i18n="chart.wait">warte auf Kerzen &hellip;</div>
@@ -767,7 +852,24 @@
           <span style="flex:1"></span>
           <span class="hint" id="cHint" data-i18n="chart.hint.tap">Tippen setzt den Stop-Preis</span>
         </div>
+        <!-- Nur im Vollbild sichtbar. Diese beiden Knoepfe druecken die vorhandenen
+             #oBuy / #oSell -- gleiche Rueckfrage, gleiche EA-Pruefung, keine zweite
+             Orderlogik. -->
+        <div class="cact" id="cAct">
+          <button class="obtn buy"  id="cBuy"  type="button" data-i18n="order.dir.buy">Kaufen</button>
+          <button class="obtn sell" id="cSell" type="button" data-i18n="order.dir.sell">Verkaufen</button>
+        </div>
       </div>
+      <div class="orow">
+        <div class="ofield">
+          <label for="oSL" data-i18n="order.label.stop">Stop-Preis</label>
+          <input id="oSL" type="text" inputmode="decimal" autocomplete="off"
+                 data-i18n-ph="order.ph.stop" placeholder="z. B. 43900,00">
+        </div>
+      </div>
+      <div class="oquote" id="oQuote">—</div>
+      <div class="owarn" id="oWarn" style="display:none"></div>
+      <div class="orelay" id="oRelay" style="display:none"></div>
       <!-- ==== v0.74 Stufe 1: Abstandsleiter =============================================
            Gewaehlt wird der STOPABSTAND in Punkten, und die RICHTUNG faellt aus der
            Leiste, in die getippt wird — nicht aus der Lage eines Preises. Grund: der
@@ -1998,7 +2100,7 @@ function dPaint(){
   //   jedem Seitenaufruf — und wer Rot gewohnt ist, liest es nicht mehr, wenn es zaehlt.
   let w='', lvl='';
   if(gate){ w=gate; lvl=' hard'; }
-  else if(!DARM){ w=t('dist.why.pick'); lvl=''; }
+  else if(!DARM){ w=t('dist.why.pick'); lvl=' tip'; }   // v0.83: Anleitung, kein Zustand
   else if(DARM.pts<f.floor+2){ w=t('dist.why.tight',{pts:de(DARM.pts,0),sec:de(ageS,1)}); lvl=' soft'; }
   const why=$('oDWhy');
   if(why){ why.className='dwhy'+lvl; why.style.display=w?'':'none'; why.textContent=w; }
@@ -2351,6 +2453,40 @@ function tabMark(){
   }
   const gw=$('acctGridWrap'); if(gw) gw.dataset.sec='overview';
 }
+
+// v0.83: Reihenfolge der Abschnitte im Handelsreiter. Der Chart soll OBEN stehen, und
+//   das heisst: "Neue Position" vor den Messuhren des Puffers. Die Umstellung geschieht
+//   EINMAL am DOM und nicht per CSS-order -- #content zu einem Flex-Behaelter zu machen
+//   haette jeden Abstand der Seite geaendert, weil Nachbarraender dort nicht mehr
+//   verschmelzen. Verschoben werden ganze Abschnitte samt Ueberschrift; was VOR der
+//   ersten Ueberschrift steht (Banner, Sperrmonitor, Befehlsquittung), bleibt vorn --
+//   eine Quittung, die unter den Chart rutscht, waere eine Antwort, die niemand sieht.
+const TABORD={'h2.newPosition':1,'h2.openPositions':2,'h2.buffer':3};
+function tabSort(){
+  const con=$('content'); if(!con) return;
+  const grp=[]; let cur=null;
+  const kids=[].slice.call(con.children);
+  for(let i=0;i<kids.length;i++){
+    const el=kids[i];
+    if(el.tagName==='H2'){
+      const k=el.getAttribute('data-i18n')||'';
+      cur={key:k,rank:(TABORD[k]!=null?TABORD[k]:50),els:[]};
+      grp.push(cur);
+    }
+    if(!cur){
+      if(!grp.length||grp[0].key!=='') grp.unshift({key:'',rank:0,els:[]});
+      grp[0].els.push(el);
+      continue;
+    }
+    cur.els.push(el);
+  }
+  // Stabil sortieren: gleicher Rang behaelt die Reihenfolge des Dokuments.
+  grp.forEach(function(g,i){ g.i=i; });
+  grp.sort(function(a,b){ return (a.rank-b.rank)||(a.i-b.i); });
+  const f=document.createDocumentFragment();
+  grp.forEach(function(g){ g.els.forEach(function(e){ f.appendChild(e); }); });
+  con.appendChild(f);
+}
 function tabGo(id){
   if(TABIDS.indexOf(id)<0) id='trade';
   document.body.dataset.tab=id;
@@ -2379,7 +2515,8 @@ function tabGo(id){
     box.classList.remove('open'); btn.setAttribute('aria-expanded','false');
   });
 })();
-tabMark();
+tabSort();   // v0.83: erst umsortieren ...
+tabMark();   // ... dann Reiter zuordnen
 (function(){ const bar=$('tabs'); if(!bar) return;
   bar.addEventListener('click',function(ev){
     const b=ev.target.closest('.tab'); if(b) tabGo(b.dataset.tab); }); })();
@@ -2503,6 +2640,9 @@ function chPaint(){
       srcEl.className='csrc rec'; srcEl.title=t('chart.src.rec.title'); }
     else { srcEl.textContent='—'; srcEl.className='csrc'; srcEl.title=''; }
   }
+  chCd();                                          // v0.83: Restzeit der Kerze
+  chMirror();                                      // v0.83: Vollbild-Knoepfe
+  chHint();                                        // v0.84: Werkzeug-Hinweis
   const msg=$('cMsg');
   if(msg){
     let m='';
@@ -2572,7 +2712,7 @@ function chDraw(){
   const span=hi-lo;
   const Y=v=>PT+ih-((v-lo)/span)*ih;
   const dg=(CH.dg!=null?CH.dg:(px?px.dg:2));
-  CH.geo={lo:lo,hi:hi,PT:PT,ih:ih,PL:PL,iw:iw,dg:dg};
+  CH.geo={lo:lo,hi:hi,PT:PT,ih:ih,PL:PL,iw:iw,dg:dg,cw:0,bars:bars};
 
   // Preise auf der Achse bewusst OHNE Tausendertrennung und ohne Locale: eine Achse mit
   //   drei verschiedenen Trennzeichen je Sprache ist Laerm, und die Mono-Ziffern stehen
@@ -2588,6 +2728,7 @@ function chDraw(){
   }
 
   const cw=iw/bars.length, bw=Math.max(1,Math.min(15,cw*0.7));
+  CH.geo.cw=cw;   // v0.84: die Zeichenwerkzeuge rechnen x <-> Kerze damit
   for(let i=0;i<bars.length;i++){
     const b=bars[i], x=Math.round(PL+cw*(i+0.5))+0.5;
     const col=(b[4]>=b[1])?cUp:cDn;
@@ -2614,11 +2755,106 @@ function chDraw(){
                     :(p2(d.getUTCHours())+':'+p2(d.getUTCMinutes())),x,h-PB/2+1);
   }
 
+  // Belegte Beschriftungszeilen. Steht HIER und nicht bei chip(): das Ziel-Werkzeug
+  //   setzt schon beim Zeichnen ein Plaettchen, also bevor die Stop- und Ziel-Linien
+  //   an der Reihe sind. Weiter unten deklariert waere es beim ersten Aufruf noch
+  //   nicht angelegt -- und genau das warf "Cannot access 'used' before initialization".
+  const used=[];
+  // ==== v0.84: Zeichnungen ===============================================
+  // Gespeichert wird in (KERZENZEIT, PREIS), nicht in Pixeln. Darum bleibt eine
+  //   Marke beim Wechsel der Zeiteinheit, beim Neuzeichnen und nach einem
+  //   Neuladen dort, wo sie im MARKT liegt. Pixel waeren nach dem ersten
+  //   Zeiteinheitswechsel eine Falschaussage.
+  // Gezeichnet wird VOR Stop, Ziel und Fadenkreuz: die Linien, an denen Geld
+  //   haengt, liegen immer obenauf.
+  // Parameter heisst ts und NICHT t: t() ist die Uebersetzungsfunktion, und sie hier
+  //   zu verdecken waere genau die Art Fehler, die erst in einer anderen Sprache auffaellt.
+  function tX(ts){
+    // Naechstgelegene Kerze statt linearer Zeitrechnung: zwischen Freitag und
+    //   Montag liegen Stunden ohne Kerzen, und linear gerechnet wanderte jedes
+    //   Rechteck ueber das Wochenende.
+    let best=0, bd=Infinity;
+    for(let i=0;i<bars.length;i++){ const d=Math.abs(bars[i][0]-ts);
+      if(d<bd){ bd=d; best=i; } }
+    return PL+cw*(best+0.5);
+  }
+  function shape(d,prev){
+    const x1=tX(d.t1), x2=tX(d.t2), y1=Y(d.p1), y2=Y(d.p2);
+    const cD=V('--txt2')||'#6e6e73';
+    g.save();
+    g.globalAlpha=prev?0.75:1;
+    if(d.k==='rect'){
+      g.strokeStyle=cD; g.lineWidth=1.3;
+      g.fillStyle=cD; g.globalAlpha=prev?0.08:0.10;
+      g.fillRect(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1));
+      g.globalAlpha=prev?0.75:1;
+      g.strokeRect(Math.min(x1,x2),Math.min(y1,y2),Math.abs(x2-x1),Math.abs(y2-y1));
+    } else if(d.k==='line'){
+      g.strokeStyle=cD; g.lineWidth=1.6;
+      g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2,y2); g.stroke();
+    } else if(d.k==='fib'){
+      // 0 liegt am ZWEITEN Punkt: so herum gezogen, wie eine Korrektur gelesen
+      //   wird -- vom Ende der Bewegung zurueck.
+      const lv=[0,0.236,0.382,0.5,0.618,0.786,1];
+      g.font='700 9.5px '+MONO; g.textBaseline='middle'; g.textAlign='left';
+      const xa=Math.min(x1,x2);
+      for(let i=0;i<lv.length;i++){
+        const v=d.p2+(d.p1-d.p2)*lv[i], y=Y(v);
+        if(y<PT-1||y>PT+ih+1) continue;
+        g.strokeStyle=cAc; g.lineWidth=1; g.globalAlpha=prev?0.5:(lv[i]===0.5||lv[i]===0.618?0.9:0.45);
+        g.beginPath(); g.moveTo(xa,Math.round(y)+0.5); g.lineTo(PL+iw,Math.round(y)+0.5); g.stroke();
+        g.globalAlpha=prev?0.75:1; g.fillStyle=cAc;
+        g.fillText(lv[i].toFixed(3).replace(/0+$/,'').replace(/\.$/,'')+'  '+fx(v),xa+3,y-6);
+      }
+    } else if(d.k==='meas'){
+      // Das Ziel-Werkzeug. Es misst den Abstand in Punkten UND -- wenn ein Stop
+      //   gesetzt ist -- in R. Das ist die Zahl, nach der hier entschieden wird:
+      //   ein Ziel ohne Bezug zum eigenen Stop ist nur ein Preis.
+      const up=d.p2>=d.p1, col=up?cUp:cDn;
+      g.strokeStyle=col; g.lineWidth=1.4; g.setLineDash([5,4]);
+      g.beginPath(); g.moveTo(x1,y1); g.lineTo(x1,y2); g.lineTo(x2,y2); g.stroke();
+      g.setLineDash([]);
+      g.globalAlpha=prev?0.18:0.14; g.fillStyle=col;
+      g.fillRect(Math.min(x1,x2),Math.min(y1,y2),Math.max(2,Math.abs(x2-x1)),Math.abs(y2-y1));
+      g.globalAlpha=prev?0.75:1;
+      const q=(LASTSTATE&&LASTSTATE.quotes)?LASTSTATE.quotes[sy]:null;
+      const pt=(q&&Number(q.pt)>0)?Number(q.pt):Math.pow(10,-dg);
+      const diff=Math.abs(d.p2-d.p1);
+      let tx=(up?'\u25b2 ':'\u25bc ')+de(diff/pt,0)+' '+t('unit.points.price');
+      const slv=chSL(), pxv=chPrice();
+      if(slv&&pxv){
+        const ent=(slv.px<pxv.bid)?pxv.ask:pxv.bid;
+        const risk=Math.abs(ent-slv.px);
+        if(risk>0) tx+='  \u00b7  '+de(diff/risk,2)+'R';
+      }
+      chip(Math.min(x1,x2)+3,Math.min(y1,y2)-9,tx,col,cCd);
+    }
+    g.restore();
+  }
+  const DL=chDrawings();
+  for(let i=0;i<DL.length;i++) shape(DL[i],false);
+  if(CH.draw&&CH.draw.t2!=null) shape(CH.draw,true);
+
   // Waagerechte Linie mit Fahne auf der Preisachse. Die Beschriftung steht LINKS im Bild
   //   und auf einem FARBIGEN Plaettchen: ohne das stand das Wort "Stop" bei ungluecklichem
   //   Kursverlauf mitten auf einer roten Kerze und war nicht mehr zu lesen -- ausgerechnet
   //   die Linie, derentwegen dieser Chart gebaut wurde.
+  // v0.84: zwei Plaettchen duerfen einander nicht verdecken, und keines darf oben
+  //   oder unten angeschnitten werden. Vorher lag der Zielpreis einer offenen
+  //   Position unter dem geplanten Ziel -- zwei Angaben, eine lesbar, und nicht zu
+  //   erkennen welche. Der genaue Preis steht ohnehin als Fahne auf der Preisachse
+  //   und bleibt dort auf der Linie; das Plaettchen ist die Beschriftung und darf
+  //   ausweichen.
   function chip(x,y,txt,col,fg){
+    y=Math.max(PT+7,Math.min(PT+ih-7,y));
+    for(let k=0;k<4;k++){
+      let hit=false;
+      for(let i=0;i<used.length;i++) if(Math.abs(used[i]-y)<15){ hit=true; break; }
+      if(!hit) break;
+      if(y+15>PT+ih-7) break;             // unten ist Schluss: dann lieber ueberlappen
+      y+=15;
+    }
+    used.push(y);
     g.font='700 9.5px '+MONO; g.textAlign='left'; g.textBaseline='middle';
     const w2=g.measureText(txt).width+8;
     g.fillStyle=col; g.fillRect(x,y-7,w2,14);
@@ -2628,12 +2864,19 @@ function chDraw(){
   // Liegt eine Marke AUSSERHALB der Spanne, verschwindet sie sonst spurlos -- und eine
   //   Stop-Linie, die man nicht sieht, haelt man leicht fuer nicht gesetzt. Also an den
   //   Rand heften, mit Pfeil und Preis: die Angabe bleibt, nur der Ort ist genaehert.
+  // v0.83: Randmarken STAPELN sich, statt sich zu ueberdecken. Vorher lagen der
+  //   Zielpreis einer offenen Position und das geplante Ziel auf demselben Platz --
+  //   zwei Angaben, eine lesbar, und nicht zu erkennen welche.
+  let eUp=0, eDn=0;
   function hline(v,col,lab,dash,solidLab){
     v=Number(v); if(!isFinite(v)||v<=0) return;
     const y=Y(v);
     if(y<PT-1||y>PT+ih+1){
       if(!lab) return;
-      const up=y<PT, ey=up?PT+7:PT+ih-7;
+      const up=y<PT;
+      // Hoechstens drei je Rand: danach wuerden die Plaettchen in die Kerzen laufen.
+      const n=up?eUp++:eDn++; if(n>2) return;
+      const ey=up?(PT+7):(PT+ih-7);        // den Rest regelt chip() mit used[]
       chip(PL+4,ey,(up?'\u25b2 ':'\u25bc ')+lab+' '+fx(v),col,cCd);
       return;
     }
@@ -2657,6 +2900,12 @@ function chDraw(){
   }
   if(px) hline(px.bid,cTx,'',[2,3],cCd);
   if(sl) hline(sl.px,cDn,sl.armed?t('chart.lab.armed'):t('chart.lab.slPlan'),[7,5]);
+  // v0.83: das ZIEL, das der EA aus Stopabstand x CRV selbst bilden wird. Es ist
+  //   keine Eingabe und kann keine sein -- der Cockpit-Befehlssatz kennt kein tp.
+  //   Die Linie ist eine Vorschau auf die Rechnung, die drueben laeuft, mit dem
+  //   CRV aus /state. Mehr zu behaupten waere eine Luege im Bild.
+  const tpv=chTP();
+  if(tpv) hline(tpv.px,cUp,t('chart.lab.tpPlan',{rr:de(tpv.rr,1)}),[7,5]);
 
   // Fadenkreuz
   let readBar=bars[bars.length-1], readPx=null;
@@ -2733,14 +2982,31 @@ function chTapSL(p){
     const p=(ev.touches&&ev.touches[0])||(ev.changedTouches&&ev.changedTouches[0])||ev;
     return {x:p.clientX-r.left,y:p.clientY-r.top};
   }
-  function start(ev){ down=at(ev); moved=false; CH.cross=down; chPaint(); }
+  function start(ev){
+    down=at(ev); moved=false; CH.cross=down;
+    // v0.84: mit Werkzeug beginnt hier eine Zeichnung statt eines Fadenkreuzes.
+    if(CH.tool!=='cross'){ const q=chPt(down);
+      CH.draw=q?{k:CH.tool,t1:q.t,p1:q.p,t2:null,p2:null}:null; }
+    chPaint();
+  }
   function move(ev){
     const p=at(ev);
     if(down&&(Math.abs(p.x-down.x)>7||Math.abs(p.y-down.y)>7)) moved=true;
-    CH.cross=p; chPaint();
+    CH.cross=p;
+    if(down&&CH.draw){ const q=chPt(p); if(q){ CH.draw.t2=q.t; CH.draw.p2=q.p; } }
+    chPaint();
   }
   function end(ev){
     const was=down, m=moved; down=null; moved=false;
+    // v0.84: eine Zeichnung entsteht nur aus einem ZIEHEN. Ein blosser Tipp mit aktivem
+    //   Werkzeug legt nichts an -- sonst saesse nach jedem versehentlichen Tipp ein
+    //   Punkt im Bild, der sich nur ueber den Papierkorb wieder entfernen laesst.
+    if(CH.draw){
+      const d=CH.draw; CH.draw=null;
+      if(m&&d.t2!=null&&(d.t2!==d.t1||d.p2!==d.p1)){ chDrawings().push(d); chSave(); }
+      CH.cross=null; chPaint();
+      return;
+    }
     // Ein WISCHEN ist ein Blick, kein Setzen. Nur ein ruhiger Tipp schreibt.
     if(was&&!m) chTapSL(was);
     if(ev&&String(ev.type).indexOf('touch')===0){
@@ -2756,7 +3022,13 @@ function chTapSL(p){
   wrap.addEventListener('mouseleave',function(){ down=null; moved=false; CH.cross=null; chPaint(); });
   wrap.addEventListener('mouseup',end);
   wrap.addEventListener('touchstart',start,{passive:true});
-  wrap.addEventListener('touchmove',move,{passive:true});
+  // Beim Zeichnen MUSS der senkrechte Seitenscroll unterdrueckt werden, sonst scrollt
+  //   die Seite, waehrend der Finger ein Rechteck aufziehen will. Darum passive:false --
+  //   ohne Werkzeug bleibt preventDefault aus und der Scroll unveraendert.
+  wrap.addEventListener('touchmove',function(ev){
+    if(CH.draw&&ev.cancelable) ev.preventDefault();
+    move(ev);
+  },{passive:false});
   wrap.addEventListener('touchend',end);
 })();
 
@@ -2764,6 +3036,193 @@ window.addEventListener('resize',function(){ clearTimeout(CH.rt); CH.rt=setTimeo
 document.addEventListener('visibilitychange',function(){ if(!document.hidden) chLoad(true); });
 setInterval(function(){ chLoad(false); },2500);
 setInterval(chPaint,500);
+
+// ==== v0.83: Restzeit, Ziel-Vorschau, Vollbild ==========================================
+// Minuten je Zeiteinheit. Der Schluss einer Kerze ergibt sich aus ihrer OEFFNUNGSZEIT
+//   plus dieser Dauer -- nicht aus der Uhr des Browsers. Damit stimmt die Zahl auch
+//   dann, wenn Telefon und Broker verschiedene Uhren haben, denn beides kommt aus
+//   derselben Datei wie die Kerzen.
+const CTFM={M1:1,M5:5,M15:15,M30:30,H1:60,H4:240};
+
+function chCd(){
+  const el=$('cCd'); if(!el) return;
+  const bars=CH.bars, m=CTFM[CH.tf]||1;
+  if(!bars.length){ el.textContent='—'; el.className='ccd off'; return; }
+  const left=Math.round((bars[bars.length-1][0]+m*60000-Date.now())/1000);
+  // Unter minus zehn Sekunden ist die Reihe nicht spaet, sondern ALT: Markt zu, oder
+  //   kein MetaTrader schreibt mehr. Dann eine Restzeit zu nennen waere erfunden.
+  if(left<-10){ el.textContent='—'; el.className='ccd off'; return; }
+  const sec=Math.max(0,left), mm=Math.floor(sec/60), ss=sec%60;
+  el.textContent=mm+':'+(ss<10?'0':'')+ss;
+  el.className='ccd'+(sec<=10?' soon':'');
+}
+
+// Das Ziel, das der EA aus Stopabstand x CRV bilden WIRD. Die Richtung kommt aus der
+//   scharfen Leiter, sonst aus der Lage des Stops zum Kurs. Liegt der Stop im Spread,
+//   gibt es keine Richtung -- und dann auch kein Ziel, statt eines geratenen.
+function chTP(){
+  const st=LASTSTATE; if(!st) return null;
+  const rr=Number(st.rr); if(!(rr>0)) return null;
+  const px=chPrice(), sl=chSL(); if(!px||!sl) return null;
+  let dir='';
+  if(typeof DARM!=='undefined'&&DARM) dir=DARM.dir;
+  else if(sl.px<px.bid) dir='buy';
+  else if(sl.px>px.ask) dir='sell';
+  else return null;
+  const entry=(dir==='buy')?px.ask:px.bid;
+  const dist=Math.abs(entry-sl.px); if(!(dist>0)) return null;
+  return {px:(dir==='buy')?entry+dist*rr:entry-dist*rr,rr:rr,dir:dir};
+}
+
+// ---- Vollbild --------------------------------------------------------------------
+// Beim Betreten wird NICHT gescrollt und nichts umgehaengt: die Karte bleibt stehen,
+//   nur der Chart loest sich per position:fixed heraus. Damit bleiben alle Verweise,
+//   Felder und Ereignisse unberuehrt -- ein in den Body umgehaengter Chart haette
+//   beim Verlassen jedes Mal neu verdrahtet werden muessen.
+function chFull(on){
+  const was=document.body.classList.contains('cfull');
+  if(on===was) return;
+  document.body.classList.toggle('cfull',on);
+  const b=$('cFull');
+  if(b){ b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false');
+         b.title=t(on?'chart.full.exit':'chart.full.title'); }
+  CH.cross=null;
+  // Die Flaeche hat sich gerade geaendert; erst nach dem Umbruch neu messen.
+  requestAnimationFrame(function(){ chPaint(); });
+}
+
+// Die Vollbild-Knoepfe spiegeln den Zustand der echten -- sie fuehren ihn nicht nach.
+//   Wer dort gesperrt ist (Relay, kein Kurs, laufender Befehl), ist hier gesperrt.
+function chMirror(){
+  const a=$('cBuy'), b=$('cSell'), oa=$('oBuy'), ob=$('oSell');
+  if(a&&oa) a.disabled=oa.disabled;
+  if(b&&ob) b.disabled=ob.disabled;
+}
+
+(function(){
+  const f=$('cFull');
+  if(f) f.addEventListener('click',function(){
+    chFull(!document.body.classList.contains('cfull')); });
+  // Vor dem Druecken aus dem Vollbild heraus: die Quittung des Befehls steht in
+  //   #cmdMsg unter der Karte. Bliebe der Chart davor, waere der Knopf einer, dessen
+  //   Antwort man nicht sieht -- genau das darf ein Risikowerkzeug nicht haben.
+  const go=function(id){ return function(){ chFull(false); const e=$(id); if(e) e.click(); }; };
+  const cb=$('cBuy'), cs=$('cSell');
+  if(cb) cb.addEventListener('click',go('oBuy'));
+  if(cs) cs.addEventListener('click',go('oSell'));
+  document.addEventListener('keydown',function(ev){
+    if(ev.key==='Escape'&&document.body.classList.contains('cfull')) chFull(false); });
+})();
+
+// ---- Profi-Ansicht: Erklaerungstexte aus -------------------------------------------
+// Was hier verschwindet, steht in body.pro im Stilblock und ist ausnahmslos STEHENDER
+//   Text. Warnungen, Sperrgruende, Zahlen und die Bestaetigung eines gesetzten Stops
+//   bleiben sichtbar -- sonst waere der Knopf eine Falle statt einer Erleichterung.
+(function(){
+  const b=$('proBtn'); if(!b) return;
+  function set(on){
+    document.body.classList.toggle('pro',on);
+    b.classList.toggle('on',on);
+    b.setAttribute('aria-pressed',on?'true':'false');
+    b.textContent=on?'\ud83c\udf93':'\ud83d\udcac';
+    try{ localStorage.setItem('mamalPro',on?'1':'0'); }catch(e){}
+  }
+  let saved=false;
+  try{ saved=localStorage.getItem('mamalPro')==='1'; }catch(e){}
+  set(saved);
+  b.addEventListener('click',function(){
+    set(!document.body.classList.contains('pro')); });
+})();
+
+// ==== v0.84: Zeichenwerkzeuge ===========================================================
+// Linie, Rechteck, Fibonacci und ein ZIEL-Werkzeug. Das letzte ist der eigentliche Grund
+//   fuer diesen Block: es misst einen Abstand nicht nur in Punkten, sondern in R -- also
+//   im Vielfachen des eigenen Stops. Das ist die Zahl, nach der hier entschieden wird.
+//   Es setzt KEIN Ziel: der Befehlssatz des Cockpits kennt kein tp, und der EA bildet
+//   das Ziel aus Stopabstand x CRV selbst. Was dieses Werkzeug kann, ist zeigen, WELCHES
+//   Vielfache ein Preis waere -- messen, nicht anordnen.
+const CTOOLS=['cross','line','rect','fib','meas'];
+const CDMAX=40;
+CH.tool='cross'; CH.draw=null; CH.dr=null;
+
+function chKey(){ const e=$('oSym'); return e?e.value:''; }
+function chStore(){
+  let o=null;
+  try{ o=JSON.parse(localStorage.getItem('mamalDraw')||'{}'); }catch(e){ o=null; }
+  return (o&&typeof o==='object'&&!Array.isArray(o))?o:{};
+}
+// Je Symbol, NICHT je Zeiteinheit: eine Linie im Markt gilt auf M5 wie auf H4. Der
+//   Zwischenspeicher haelt nur das gerade gewaehlte Symbol -- chDraw() fragt zweimal je
+//   Sekunde, und zweimal je Sekunde JSON zu lesen waere Arbeit fuer nichts.
+function chDrawings(){
+  const k=chKey(); if(!k) return [];
+  if(!CH.dr||CH.dr.k!==k){ const a=chStore()[k];
+    CH.dr={k:k,list:Array.isArray(a)?a.slice():[]}; }
+  return CH.dr.list;
+}
+function chSave(){
+  if(!CH.dr||!CH.dr.k) return;
+  const o=chStore();
+  CH.dr.list=CH.dr.list.slice(-CDMAX);
+  o[CH.dr.k]=CH.dr.list;
+  try{ localStorage.setItem('mamalDraw',JSON.stringify(o)); }catch(e){}
+}
+
+// Pixel -> (Kerzenzeit, Preis). Die ZEIT rastet auf eine Kerze ein, weil eine Marke
+//   zwischen zwei Kerzen keine Entsprechung im Markt hat.
+function chPt(p){
+  const geo=CH.geo;
+  if(!geo||!geo.bars||!geo.bars.length||!(geo.cw>0)) return null;
+  const n=geo.bars.length;
+  const i=Math.max(0,Math.min(n-1,Math.round((p.x-geo.PL)/geo.cw-0.5)));
+  const y=Math.max(geo.PT,Math.min(geo.PT+geo.ih,p.y));
+  return {t:geo.bars[i][0],p:geo.lo+(1-(y-geo.PT)/geo.ih)*(geo.hi-geo.lo)};
+}
+
+// Solange ein Zeichenwerkzeug laeuft, setzt ein Tipp KEINEN Stop. Das muss dastehen und
+//   nicht nur gelten: ein Werkzeug, bei dem derselbe Griff einmal zeichnet und einmal
+//   einen Stop verschiebt, ohne dass man es sieht, waere gefaehrlich.
+function chHint(){
+  const h=$('cHint'); if(!h||h.classList.contains('set')) return;
+  const on=CH.tool!=='cross';
+  h.classList.toggle('tool',on);
+  const want=on?t('chart.tool.hint'):t('chart.hint.tap');
+  if(h.textContent!==want) h.textContent=want;
+}
+
+function chTool(k){
+  if(CTOOLS.indexOf(k)<0) k='cross';
+  CH.tool=k; CH.draw=null;
+  document.body.classList.toggle('cdraw',k!=='cross');
+  const box=$('cTools');
+  if(box) box.querySelectorAll('[data-tool]').forEach(function(b){
+    b.classList.toggle('on',b.dataset.tool===k); });
+  chHint(); chPaint();
+}
+
+(function(){
+  const box=$('cTools'); if(!box) return;
+  box.innerHTML=CTOOLS.map(function(k){
+      return '<button type="button" class="ctool'+(k==='cross'?' on':'')+'" data-tool="'
+        +k+'" data-i18n="chart.tool.'+k+'">'+esc(t('chart.tool.'+k))+'</button>';
+    }).join('')
+    +'<span class="sp"></span>'
+    +'<button type="button" class="ctool" id="cUndo" data-i18n-title="chart.tool.undo.title"'
+    +' title="'+esc(t('chart.tool.undo.title'))+'">\u21b6</button>'
+    +'<button type="button" class="ctool" id="cClear" data-i18n-title="chart.tool.clear.title"'
+    +' title="'+esc(t('chart.tool.clear.title'))+'">\ud83d\uddd1</button>';
+  box.addEventListener('click',function(ev){
+    const b=ev.target.closest('button'); if(!b) return;
+    if(b.dataset.tool){ chTool(b.dataset.tool); return; }
+    if(b.id==='cUndo'){ const a=chDrawings(); if(a.length){ a.pop(); chSave(); chPaint(); } return; }
+    if(b.id==='cClear'){
+      const a=chDrawings(); if(!a.length) return;
+      // Rueckfrage mit ANZAHL: "Alles loeschen?" ohne Zahl klickt man beim zweiten Mal weg.
+      if(!confirm(t('chart.tool.clear.ask',{n:a.length,sym:chKey()}))) return;
+      a.length=0; chSave(); chPaint();
+    }
+  });
+})();
 
 async function tick(){
   let ok=false;
