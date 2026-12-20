@@ -245,7 +245,7 @@ extern double InpRiskMaxPct          = 1.00;  // upper limit the selector allows
 #define GV_EFF_REQSL     "RG_EFF_REQSL"      // R7 SL mandatory (once on -> cannot be switched off intraday)
 #define GV_EFF_REQTP     "RG_EFF_REQTP"      // R7 TP-Pflicht
 #define GV_EFF_CORR      "RG_EFF_CORR"       // R17 correlation cap on/off
-#define EA_VER           "0.91"             // ONE version source (log print + cockpit JSON) — increment here
+#define EA_VER           "0.92"             // ONE version source (log print + cockpit JSON) — increment here
 #define PFX              "MMT_"
 #define SLLINE           "MMT_slline"
 #define TPLINE           "MMT_tpline"      // v0.46: optional, draggable TP line (InpTpLine); otherwise auto TP from InpRR
@@ -1792,8 +1792,31 @@ void WriteCockpit()
    j=j+StringFormat("\"disabled\":[%s],", dis);
    // Zuletzt, weil es die beiden laengsten Felder sind: wer die Datei von Hand liest, hat die
    //   Risikowerte dann schon vor Augen.
-   j=j+StringFormat("\"posCount\":%d,\"active\":[%s],\"pos\":[%s],\"quotes\":{%s}", npos, act, pos, qts);
+   // v0.92-FIX: KEIN StringFormat mehr fuer diese Zeile. MQL4 formatiert in einen Puffer
+   //   fester Groesse, und act/pos/qts sind zusammen mehrere Kilobyte. Mit
+   //   COCKPIT_QUOTE_MAX=120 (v0.91) riss dieser Puffer: StringFormat lieferte eine LEERE
+   //   Zeichenkette, die Datei endete auf "...,}" statt auf "...}}" -- syntaktisch kaputtes
+   //   JSON, das JSON.parse im Server zu Recht ablehnt. Das Cockpit meldete daraufhin
+   //   "keine Verbindung zu MT4", obwohl der EA im Sekundentakt schrieb. Schlichtes +
+   //   kennt diese Grenze nicht: die Kursreihen-Datei ist mit 200 Kerzen rund 12 KB und
+   //   wird seit v0.77 genau so gebaut.
+   j=j+"\"posCount\":"+IntegerToString(npos)+",\"active\":["+act+"],\"pos\":["+pos+"],\"quotes\":{"+qts+"}";
    j=j+"}";
+
+   // v0.92: Lieber gar nichts schreiben als kaputtes JSON. Eine fehlende Datei laesst das
+   //   Cockpit altern, und Alter ist sichtbar. Kaputtes JSON dagegen sieht aus wie "MT4 ist
+   //   weg" -- und man sucht stundenlang am falschen Ende. Vollstaendig heisst: die letzten
+   //   beiden Zeichen sind }} (quotes-Objekt zu, dann das Ganze zu).
+   static bool jsonWarned=false;
+   if(StringSubstr(j,StringLen(j)-2)!="}}")
+   {
+      if(!jsonWarned)
+      {
+         jsonWarned=true;
+         Print("Mamal: Cockpit-JSON unvollstaendig (",StringLen(j)," Zeichen) - Datei NICHT geschrieben. Bitte melden.");
+      }
+      return;
+   }
 
    int h=FileOpen(COCKPIT_TMP,FILE_WRITE|FILE_TXT|FILE_ANSI);
    if(h==INVALID_HANDLE) return;
