@@ -1972,6 +1972,15 @@ function mkPick(){
   //   naheliegendsten, nicht die alphabetisch ersten.
   if(!MKFAVSET&&!MKFAV.length&&all.length){ MKFAV=all.slice(0,12); }
   if(!MKSYSET&&!MKSY.length&&all.length){ MKSY=MKFAV.slice(0,5); }
+  // Was gewaehlt IST, muss sichtbar sein -- ausnahmslos. Beim ersten Start mit v0.96 gibt es
+  //   noch keine Favoriten, aber sehr wohl eine gespeicherte Auswahl, und die kann Symbole
+  //   enthalten, die nicht unter den ersten zwoelf stehen (US30.cash steht an Position 57).
+  //   Ohne diese Schleife waere so eines gewaehlt, aber nirgends anzutippen, also auch nicht
+  //   abzuwaehlen: derselbe Fehler wie in v0.95, nur durch eine dritte Tuer. Sie haelt die
+  //   Regel auch dann, wenn der Speicher von Hand veraendert wurde.
+  let miss=false;
+  for(let i=0;i<MKSY.length;i++) if(MKFAV.indexOf(MKSY[i])<0){ MKFAV.push(MKSY[i]); miss=true; }
+  if(miss) mkFavSave();
   // Ohne einen einzigen Favoriten waere die normale Ansicht leer. Dann gleich die volle
   //   Liste zeigen, statt jemanden vor ein leeres Feld zu setzen.
   if(MKEDIT===null&&all.length) MKEDIT=!MKFAV.length;
