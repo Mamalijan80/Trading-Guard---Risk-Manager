@@ -1693,7 +1693,15 @@ function paintQuote(st){
   //   Befehl nach seiner Rueckkehr bis zu InpCmdMaxAgeSec (120 s) spaeter noch ausgefuehrt:
   //   eine Order auf einem Preis, den in dem Moment niemand gesehen hat.
   const stale=(LASTAGE==null)||LASTAGE>ORDMAX;
-  lock(ISRELAY||stale);
+  // v0.97 (Luecke 5.11): Dieselbe Liste, nach der der EA seine EIGENEN Panel-Knoepfe grau
+  //   macht (noTrade: Sperre, Schutz aus, Abkuehlung, Ziel, ausserhalb der Sitzung,
+  //   Max-Loss-Warnung, Basis-Warnung, offene Wochenentscheidung) -- blockReason() nennt
+  //   genau diese Faelle. Hier wird NICHT neu ausgelegt und nichts dazuerfunden: die
+  //   Autoritaet bleibt der EA, die Seite hoert nur auf, etwas anzubieten, von dem sie
+  //   weiss, dass es abgelehnt wird. Schliessen bleibt erreichbar, lock() fasst nur
+  //   Kaufen und Verkaufen an.
+  const blocked=st?blockReason(st):'';
+  lock(ISRELAY||stale||!!blocked);
   box.innerHTML=esc(t('quote.bid'))+' <b>'+esc(fmtPrice(d.bid,d.dg))+'</b>'
               +'<span>'+esc(t('quote.ask'))+' <b>'+esc(fmtPrice(d.ask,d.dg))+'</b></span>'
               +'<span>'+esc(t('quote.spread'))+' <b>'+esc(((d.ask-d.bid)/(d.pt||1)).toFixed(0))+'</b> '
@@ -1703,6 +1711,10 @@ function paintQuote(st){
   if(stale){ warn.style.display='';
              warn.textContent=t('order.warn.stale',{s:(LASTAGE==null?'?':Math.round(LASTAGE/1000))});
              return; }
+  // Veraltete Daten zuerst, dann die Sperre: ist der Kurs unbrauchbar, ist der Sperrgrund
+  //   zweitrangig. Darunter die Feinpruefung am Stop, die nur zaehlt, wenn ueberhaupt
+  //   eroeffnet werden darf.
+  if(blocked){ warn.style.display=''; warn.textContent=t('order.warn.blocked',{why:blocked}); return; }
   const sl=parseNum($('oSL').value);
   if(isNaN(sl)||sl<=0){ warn.style.display='none'; return; }
   // Auf welcher Seite der Stop steht, entscheidet die Richtung — beide koennen nicht gleich-
@@ -1729,6 +1741,8 @@ function placeOrder(isBuy){
   // v0.96 (Luecke 5.10): zweiter Riegel, falls die Knoepfe doch bedienbar sind -- der
   //   Vollbild-Chart loest denselben Weg aus. Der dritte und entscheidende sitzt im Server.
   if((LASTAGE==null)||LASTAGE>ORDMAX){ cmdMsg('bad',t('order.err.stale')); return; }
+  { const why=LASTSTATE?blockReason(LASTSTATE):'';
+    if(why){ cmdMsg('bad',t('order.err.blocked',{why:why})); return; } }
   if(isNaN(sl)||sl<=0){ cmdMsg('bad',t('order.err.noStop')); return; }
   if(isBuy && sl>=d.bid){ cmdMsg('bad',t('order.err.buyStop')); return; }
   if(!isBuy && sl<=d.ask){ cmdMsg('bad',t('order.err.sellStop')); return; }

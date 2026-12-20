@@ -1,6 +1,6 @@
 # Tier-1 Rule Test Matrix — Mamal-Trading
 
-_As of: 2026-12-20, against **EA v0.92 / cockpit v0.96**. Tests 0–4 were written against EA v0.35 and are unchanged in substance — their input names were re-checked against v0.89 and still exist. **Test 5 was rewritten for v0.92:** the distance ladder it used to describe was removed, and the section now covers the order path as it actually is, plus the gaps that removal left behind — **5.10 was closed in v0.96, and the row now records that the gap as first written was partly wrong**; 5.11 is still open. (R22 „Nur Panel-Trades“ / panel trades only + persistent R7 grace + healing period.) Order = liability risk (axis 3), descending. Test on **demo** only. Check off: ☐ open · ✅ passed · ❌ bug._
+_As of: 2026-12-20, against **EA v0.92 / cockpit v0.97**. Tests 0–4 were written against EA v0.35 and are unchanged in substance — their input names were re-checked against v0.89 and still exist. **Test 5 was rewritten for v0.92:** the distance ladder it used to describe was removed, and the section now covers the order path as it actually is, plus the gaps that removal left behind — **5.10 was closed in v0.96** — and the row records that the gap as first written was partly wrong — **5.11 in v0.97**. (R22 „Nur Panel-Trades“ / panel trades only + persistent R7 grace + healing period.) Order = liability risk (axis 3), descending. Test on **demo** only. Check off: ☐ open · ✅ passed · ❌ bug._
 
 > **Ground rule:** Every test is a promised feature. Anything marked ❌ here you may NOT promise in marketing until it is ✅.
 
@@ -167,7 +167,7 @@ The whole path: tap the chart → the price lands in the stop field → press Ka
 | 5.8 | Relay copy (`MAMAL_FILES_ROOT`) | Open the page | Both buttons `disabled` (`ISRELAY`). `/cmd/send` would refuse anyway — this is the belt to that braces | ☐ |
 | 5.9 | **Two tabs**, or phone + laptop, each confirms once | Fire both within 120 s | **Two orders, and that is correct** — two deliberate confirmations are two trades. `CMDBUSY` only guards inside one page; the page sends no `key`. Written down so nobody mistakes it for dedup | ☐ |
 
-### 5b — stale data and the order buttons (5.10 closed in v0.96; 5.11 still open)
+### 5b — stale data and the order buttons (5.10 closed in v0.96, 5.11 in v0.97)
 
 **Correction to the record, because the gap as first written was partly wrong.** 5.10 claimed that with MT4 stopped „the command lands in the queue“. It does not: `/cmd/send` has refused **every** command for an account whose state is older than 20 s since well before v0.92. What was actually broken was two different things. **First, the browser lied** — the buttons stayed fully operable and you only learned otherwise after pressing. **Second, and this is the one that mattered:** `OPEN_MAX_ARM_MS` (15 s, the age of the PRICE an opening rests on) has existed in `/cmd/send` since v0.73, and the buy/sell path **never sent `armedms`** — the server does not check when the field is missing, so that rule had been inert for three releases. v0.96 sends it, and the server now also sends the limit back in `/state` so the browser locks on the same number it will be judged by.
 
@@ -178,11 +178,14 @@ The whole path: tap the chart → the price lands in the stop field → press Ka
 | 5.10b | **MT4 alive**, state one second old, but an old price | same call with `armedms=16000` | Refused by the same rule. This is the point of the row: what decides is the age of the PRICE the decision rested on, not how fresh the server’s last look happens to be | ☐ |
 | 5.10c | MT4 alive, normal case | same call with `armedms=3000` | Accepted — proves the guard is not simply blocking everything | ☐ |
 | 5.10d | MT4 stopped | Press a **closing** command (Alles schliessen / Symbol schliessen) | Also refused, with „Konto … meldet sich gerade nicht“. Deliberate: a receipt would never arrive. Noted so nobody reads it as a bug | ☐ |
-| 5.11 | Day lock, cooldown, week lock or max-loss warning active | Press Kaufen | Buttons should be locked with the **same** reason the banner gives. **Today:** the order goes out and the EA refuses it. The refusal is correct and visible — but the button offered something it knew would fail | ☐ GAP |
+| 5.11 | Any lock active — easiest with `InpTestMode=true` and the panel buttons Cooldown / DayLock / MaxLock | Open the trade tab | Kaufen and Verkaufen **grey**, with the **same** reason the banner gives, prefixed „Kaufen und Verkaufen sind gesperrt: …“ | ☐ |
+| 5.11a | Same | Look at the closing buttons (Alles schliessen, Symbol schliessen, Halbe, Stop auf Einstand) | **Still operable.** A lock stops new risk, it must never trap you in a position | ☐ |
+| 5.11b | Same, forcing it past the browser | `curl -X POST '…/cmd/send?acct=<KONTO>&cmd=buy&sym=XAUUSD&a1=<STOP>&armedms=1000'` | **Accepted by the server, then refused by the EA**, with its reason in `mamal_ack.csv`. That is correct and is the point of the row: the EA stays the authority, the cockpit only stops offering what it knows will fail | ☐ |
+| 5.11c | Release the lock (panel button Reset) | Watch the trade tab for ~5 s | Buttons operable again without a reload | ☐ |
 
 **What is left after v0.96, and it cannot be closed from the cockpit:** a command accepted while the data was fresh still sits in `mamal_cmdq.txt` until the EA reads it, and `InpCmdMaxAgeSec` (default **120 s**) decides how long it stays valid. If MetaTrader freezes right after the order is accepted and returns within two minutes, it fires. **That window is an EA input on the chart** — lowering it to 20–30 s needs no recompile and no F7. Decide the number before the live phase.
 
-**5.11 stays open on purpose:** the EA remains the authority and refuses visibly, so no money is at risk — only the button offers something it knows will fail.
+**Why 5.11 is a UI fix and not a safety fix, written down so the next reader does not overrate it:** no money was ever at risk — the EA refused every one of these and said why. What was wrong is that the button looked ready. The cockpit now greys Kaufen/Verkaufen on `blockReason()`, which lists **exactly** the same ten cases as the EA’s own `noTrade` (`IsLocked() || disabled || cool || tgt || off || maxw || BaseWarn() || WeekRiskPending()`), so the page mirrors the EA’s own panel rather than interpreting the rules a second time. **No server-side copy was added on purpose:** a second authority that can drift from the EA would be worse than the honest refusal it replaces.
 
 ### 5c — Server-side guards (test with `curl`, not through the page)
 
