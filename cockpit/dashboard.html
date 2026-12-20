@@ -128,39 +128,82 @@
   .mknote{font-size:12.5px;color:var(--txt3);line-height:1.5;margin-bottom:12px}
   .mkpick{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
   .mkpick button{cursor:pointer;border:1px solid var(--line);background:var(--card2);
-    color:var(--txt2);border-radius:8px;padding:6px 9px;font:600 11.5px/1 var(--mono);
+    color:var(--txt2);border-radius:999px;padding:5px 11px;font:700 11.5px/1 var(--mono);
     -webkit-tap-highlight-color:transparent}
   .mkpick button.on{background:var(--accent);border-color:var(--accent);color:#fff}
-  .mktable{display:flex;flex-direction:column;gap:5px}
-  .mkhead,.mkrow{display:grid;grid-template-columns:minmax(66px,1.3fr) repeat(5,1fr);
-    gap:4px;align-items:center}
-  .mkhead{font:700 9.5px/1 var(--mono);color:var(--txt3);letter-spacing:.04em;
-    padding:0 2px 2px;text-align:center}
-  .mkhead span:first-child{text-align:left}
-  .mkrow{cursor:pointer;background:var(--card2);border:1px solid var(--line);
-    border-radius:10px;padding:7px 6px;-webkit-tap-highlight-color:transparent}
-  .mkrow.open{border-color:var(--accent)}
-  .mkrow .ms{font:700 12.5px/1.2 var(--mono);padding-inline-start:4px;overflow:hidden;
-    text-overflow:ellipsis;white-space:nowrap}
-  .mkrow .mb{text-align:center;border-radius:6px;padding:5px 2px;
-    font:700 11px/1 var(--mono)}
-  .mb.up{background:var(--green-bg);color:#127a37}
-  .mb.dn{background:var(--red-bg);color:#b3000f}
-  .mb.fl{background:var(--card);color:var(--txt3)}
-  .mb.wt{background:var(--card);color:var(--txt3);opacity:.5}
-  .mkdet{background:var(--card2);border:1px solid var(--line);border-top:0;
-    border-radius:0 0 10px 10px;padding:4px 10px 10px;margin-top:-6px}
-  .mkdet .md{padding:9px 0;border-top:1px solid var(--line2)}
-  .mkdet .md:first-child{border-top:0}
-  .mkdet .mdt{font:700 12px/1.3 var(--mono)}
-  .mkdet .mdr{font-size:11.5px;color:var(--txt3);margin-top:2px;line-height:1.45}
-  .mkdet .mdf{font:600 11px/1.4 var(--mono);color:var(--txt2);margin-top:3px}
-  .mkdet .mdh{margin-top:5px;padding:7px 9px;border-radius:8px;background:var(--amber-bg);
-    color:var(--amber);font-size:11.5px;line-height:1.45;font-weight:600}
+  /* ==== v0.92: Hinweisliste ganz oben =======================================
+     Vorher lag der Hinweis im aufgeklappten Teil einer einzelnen Zeile. Wer
+     nicht aufklappte, sah nie, dass einer zutraf -- und WELCHE Zeiteinheit
+     gemeint war, stand nirgends auf einen Blick. Jetzt steht ganz oben, was
+     JETZT zutrifft, und wenn nichts zutrifft, steht genau das da. Eine leere
+     Flaeche waere dieselbe Unklarheit wie vorher. */
+  .mkhints{margin-bottom:13px}
+  .mkht{font:700 9.5px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;
+    color:var(--txt3);margin-bottom:6px}
+  .mkhl{display:flex;flex-direction:column;gap:6px}
+  .mkh{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 8px;padding:7px 10px;
+    border-radius:9px;background:var(--amber-bg);border:1px solid var(--amber);
+    font-size:12px;line-height:1.45;color:var(--txt)}
+  .mkh b{font:700 12.5px/1 var(--mono)}
+  .mkh .hdir{font-weight:700}
+  .mkh .hdir.up{color:var(--green)} .mkh .hdir.dn{color:var(--red)}
+  .mkh .hz{font:600 11px/1.3 var(--mono);color:var(--txt2)}
+  .mkh .hsince{margin-inline-start:auto;font:600 10.5px/1 var(--mono);color:var(--txt3)}
+  .mkhnone{padding:9px 11px;border-radius:9px;background:var(--card2);
+    border:1px solid var(--line);font-size:12px;color:var(--txt3);line-height:1.45}
+  /* ==== v0.92: eine Zeile je Zeiteinheit, mit Balken ========================
+     Der Balken ist der letzte Schwung von links nach rechts: links das Tief,
+     rechts das Hoch, IMMER so herum. Die Richtung steht als Wort daneben und
+     nicht in der Leserichtung des Balkens -- ein Balken, der mal von links
+     und mal von rechts gelesen werden will, ist keine Skala. */
+  .mksym{background:var(--card2);border:1px solid var(--line);border-radius:11px;
+    padding:9px 11px 10px;margin-bottom:9px}
+  .mkst{display:flex;align-items:baseline;gap:9px;margin-bottom:7px}
+  .mkst .msn{font:700 13.5px/1.2 var(--mono)}
+  .mkst .msum{font:600 10.5px/1 var(--mono);color:var(--txt3);margin-inline-start:auto}
+  .mktf{display:grid;grid-template-columns:38px 62px 1fr 42px;align-items:center;
+    gap:8px;padding:6px 2px;border-top:1px solid var(--line2);cursor:pointer;
+    -webkit-tap-highlight-color:transparent}
+  .mkst + .mktf{border-top:0}
+  .mktf.open{background:var(--card);border-radius:8px}
+  .mktf .mtf{font:700 11px/1 var(--mono);color:var(--txt3)}
+  .mktf .mw{font:700 11px/1.2 inherit}
+  .mw.up{color:var(--green)} .mw.dn{color:var(--red)}
+  .mw.fl,.mw.wt{color:var(--txt3)} .mw.wt{opacity:.6}
+  .mktf .mpc{font:700 11px/1 var(--mono);color:var(--txt2);text-align:end;
+    font-variant-numeric:tabular-nums}
+  .mbar{position:relative;height:17px;border-radius:5px;background:var(--line2);
+    overflow:hidden;direction:ltr}
+  .mbar .bz{position:absolute;top:0;bottom:0;background:var(--amber-bg);
+    border-inline:1px solid var(--amber)}
+  .mbar .bf{position:absolute;top:0;bottom:0;left:0;opacity:.30}
+  .mbar.up .bf{background:var(--green)} .mbar.dn .bf{background:var(--red)}
+  .mbar .bm{position:absolute;top:-2px;bottom:-2px;width:3px;border-radius:2px;
+    background:var(--txt);box-shadow:0 0 0 1px var(--card)}
+  .mbar .be{position:absolute;top:0;bottom:0;display:flex;align-items:center;
+    font:600 9px/1 var(--mono);color:var(--txt3);padding:0 4px;pointer-events:none}
+  .mbar .be.l{left:0} .mbar .be.r{right:0}
+  /* Unter 380px bleibt fuer den Balken so wenig Platz, dass Tief und Hoch ihn zudecken
+     wuerden. Dann lieber nur der Balken: die genauen Kurse stehen im Kerzenbild. */
+  @media(max-width:379px){ .mbar .be{display:none} }
+  .mbar.none{background:transparent;border:1px dashed var(--line);
+    display:flex;align-items:center;justify-content:center;
+    font:600 9.5px/1 var(--mono);color:var(--txt3)}
+  /* ==== v0.92: Kerzenbild beim Antippen ===================================== */
+  .mkmini{margin:3px 0 7px;padding:9px 10px 10px;background:var(--card);
+    border:1px solid var(--accent);border-radius:10px}
+  .mkmt{font:700 11px/1.3 var(--mono);margin-bottom:2px}
+  .mkmr{font-size:11.5px;color:var(--txt3);line-height:1.45;margin-bottom:7px}
+  .mkmc{position:relative;height:150px}
+  .mkmc canvas{display:block;width:100%;height:100%;border-radius:7px}
+  .mkmw{font:600 10.5px/1.4 var(--mono);color:var(--txt3);padding:28px 0;text-align:center}
+  .mkmf{font:600 10.5px/1.45 var(--mono);color:var(--txt2);margin-top:6px}
+  .mkmh{margin-top:6px;padding:7px 9px;border-radius:8px;background:var(--amber-bg);
+    border:1px solid var(--amber);font-size:11.5px;line-height:1.45;color:var(--txt)}
   .mkzone{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:13px;
-    font-size:12px;color:var(--txt3)}
+    font-size:12px;color:var(--txt2)}
   .mkzone input{width:58px;padding:6px 7px;border:1px solid var(--line);border-radius:8px;
-    background:var(--card);color:var(--txt);font:600 12px/1 var(--mono);text-align:center}
+    background:var(--card);color:var(--txt);font:700 12.5px/1 var(--mono);text-align:center}
   .mkfoot{margin-top:9px;font:600 10.5px/1.4 var(--mono);color:var(--txt3)}
   .banner{margin:14px 0 0;padding:13px 18px;border-radius:12px;font-weight:600;box-shadow:var(--shadow)}
   .banner.red{background:var(--red-bg);border:1px solid rgba(215,0,21,.18);color:var(--red)}
@@ -597,13 +640,11 @@
     padding-bottom:calc(9px + env(safe-area-inset-bottom))}
   /* ---- Profi-Ansicht -------------------------------------------------------
      Ausgeblendet wird nur STEHENDER Erklaerungstext. Alles, was einen ZUSTAND
-     meldet, bleibt: #oWarn, #oDWhy mit Sperrgrund, die Werte in .dread und die
-     Bestaetigung eines gesetzten Stops (.hint.set). Ein Risikowerkzeug, das auf
-     Knopfdruck seine Warnungen mit versteckt, waere eine Falle. */
+     meldet, bleibt: #oWarn, der Sperrgrund und die Bestaetigung eines gesetzten
+     Stops (.hint.set). Ein Risikowerkzeug, das auf Knopfdruck seine Warnungen
+     mit versteckt, waere eine Falle. */
   body.pro .onote,
   body.pro .gact .gnote,
-  body.pro .dread b,
-  body.pro .dwhy.tip,
   body.pro .ex,
   body.pro .cfoot .hint:not(.set):not(.tool){display:none !important}
   /* Dieser Hinweis sagt, dass der Tipp gerade KEINEN Stop setzt. Abgeschnitten
@@ -688,109 +729,12 @@
     background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
   @media(max-width:520px){ .pgrid{grid-template-columns:1fr} .ofield{min-width:100%} }
 
-  /* ==== v0.74 Stufe 1: Abstandsleiter ====
-     Vier Beruehrungs-Eigenschaften, und keine davon ist Kosmetik:
-       touch-action   — ohne sie nimmt der Browser den Zeiger fuers Scrollen und feuert
-                        pointercancel MITTEN im Halten. Auf den Leisten pan-y, damit die
-                        Seite durch sie hindurch scrollbar bleibt (es gibt in dieser Datei
-                        keinen eigenen Scroll-Behaelter, der Body ist der Scroller); auf den
-                        Halte-Knoepfen none. NIE auf body/.wrap — dort naehme es den
-                        Pinch-Zoom, und die Seite waere fuer schwache Augen unbenutzbar.
-       user-select    — ohne sie markiert ein 600-ms-Druck den Text.
-       touch-callout  — iOS-Kontextmenue beim langen Druck (nur WebKit, nicht Standard).
-       tap-highlight  — ohne sie blinkt 600 ms ein grauer Kasten ueber der Fuellung. */
-  .dist{margin-top:14px;padding:11px 13px 13px;background:var(--card2);
-    border:1px solid var(--line);border-radius:12px}
-  .dhead{display:flex;align-items:baseline;gap:10px;margin-bottom:9px}
-  .dlab{font:600 10.5px/1 inherit;letter-spacing:.1em;text-transform:uppercase;color:var(--txt3)}
-  .dage{font:600 11px/1 var(--mono);color:var(--txt3);font-variant-numeric:tabular-nums}
-  .dside{margin-bottom:9px}
-  .dsl{display:block;font:600 11.5px/1.3 inherit;margin-bottom:5px;color:var(--txt2)}
-  .dside.buy .dsl{color:var(--good)}
-  .dside.sell .dsl{color:var(--crit)}
-  .dstrip{display:flex;gap:4px;touch-action:pan-y;
-    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
-    -webkit-tap-highlight-color:transparent}
-  .dbtn{flex:1 1 0;min-width:0;min-height:50px;cursor:pointer;padding:7px 2px;
-    border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--txt2);
-    font:650 13.5px/1 var(--mono);font-variant-numeric:tabular-nums;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
-    touch-action:manipulation;-webkit-tap-highlight-color:transparent;
-    transition:background .12s,border-color .12s,color .12s}
-  .dbtn u{display:block;min-height:9px;text-decoration:none;color:var(--txt3);
-    font:600 8.5px/1 inherit;letter-spacing:.08em;text-transform:uppercase}
-  .dbtn:hover:not(:disabled){border-color:var(--txt3)}
-  /* Vorschau beim Wischen (noch nicht scharf) und das scharfe Ziel sind UNTERSCHIEDLICH
-     markiert: ein Rand ist eine Absicht, eine Vollfarbe ist eine Entscheidung. */
-  .dbtn.on{border-color:var(--accent);background:var(--accent-bg);color:var(--accent)}
-  .dbtn.armed{background:var(--accent);border-color:var(--accent);color:#fff}
-  .dbtn.armed u{color:rgba(255,255,255,.82)}
-  /* Die erste Stufe IST die berechnete Untergrenze. Dort — und nur dort — kann die 2 bis
-     3,5 s alte Leitung das Vorzeichen des Abstands kippen. Bernstein, aber nicht gesperrt:
-     der EA wuerde sie annehmen, also darf die Oberflaeche sie nicht verbieten. */
-  .dbtn.tight{border-color:var(--warn)}
-  .dbtn:disabled{opacity:.45;cursor:default}
-  .darm{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;
-    flex-wrap:wrap;margin-top:11px;padding:10px 12px 13px;border-radius:11px;
-    background:var(--accent-bg);border:1px solid var(--line)}
-  .darm-l{flex:1;min-width:150px}
-  .darm-l span{font:700 17px/1.2 var(--mono);color:var(--accent);font-variant-numeric:tabular-nums}
-  .darm-l i{display:block;font-style:normal;font-size:12px;color:var(--txt2);margin-top:3px}
-  .darm-r{text-align:end}
-  .dcap{display:block;font:600 9.5px/1 var(--mono);letter-spacing:.14em;
-    text-transform:uppercase;color:var(--txt3)}
-  .darm-r b{font:700 20px/1.1 var(--mono);color:var(--accent);font-variant-numeric:tabular-nums}
-  /* Bewusst OHNE transition: dieser Balken wird viermal je Sekunde gesetzt und traegt
-     waehrend des Haltens den Fortschritt. Eine Glaettung wuerde ueber die Restzeit luegen,
-     und beim Abbruch muss er SPRINGEN, nicht zurueckgleiten — ein zurueckgleitender
-     Balken sieht aus wie einer, der weiterlaeuft. */
-  .dbar{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--line2)}
-  .dbar i{display:block;height:100%;width:0;background:var(--accent)}
-  .dread{display:flex;gap:16px;flex-wrap:wrap;margin-top:11px;
-    font:600 10.5px/1 inherit;letter-spacing:.08em;text-transform:uppercase;color:var(--txt3)}
-  .dread i{display:block;font:650 15px/1.15 inherit;font-style:normal;letter-spacing:-.01em;
-    text-transform:none;color:var(--txt);font-variant-numeric:tabular-nums;margin-top:3px}
-  .dread b{display:block;font:400 11px/1.35 inherit;letter-spacing:0;text-transform:none;
-    color:var(--txt3);margin-top:3px;max-width:34ch}
-  /* Drei Stufen, nicht zwei: eine ANLEITUNG in Alarmrot waere ein Fehlalarm bei jedem
-     Seitenaufruf, und wer Rot gewohnt ist, liest es nicht mehr, wenn es zaehlt. */
-  .dwhy{margin-top:10px;font-size:12.5px;line-height:1.45;color:var(--txt2)}
-  .dwhy.soft{color:var(--warn);font-weight:600}
-  .dwhy.hard{color:var(--crit);font-weight:600}
-  .dholds{margin-top:12px}
-  /* .obtn hat weder position:relative noch overflow:hidden — beides ist Pflicht, sonst
-     laeuft die Fuellung ueber den Radius hinaus. min-height 56px, weil die bestehenden
-     41px unter beiden Plattform-Richtwerten liegen und ein Daumen beim Halten wackelt. */
-  .obtn.dhold{position:relative;overflow:hidden;min-height:56px;padding:10px 10px 11px;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
-    touch-action:none;-webkit-user-select:none;user-select:none;
-    -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
-  .obtn.dhold em{font:600 11px/1.1 var(--mono);font-style:normal;opacity:.93;
-    font-variant-numeric:tabular-nums}
-  .obtn.dhold .dcapb{position:relative;z-index:1}
-  /* --df wird jeden Bildschritt aus JS gesetzt (0..1) und hat ABSICHTLICH keine
-     transition. Weisser Schleier, weil --good und --crit in BEIDEN Anstrichen helle
-     Toene sind — ein weisser Schleier traegt auf allen vier. */
-  .obtn.dhold::after{content:'';position:absolute;left:0;top:0;bottom:0;
-    width:calc(var(--df,0) * 100%);background:rgba(255,255,255,.32);pointer-events:none}
-  html[dir="rtl"] .obtn.dhold::after{left:auto;right:0}
-  .decho{margin-top:2px}
-  .decho:empty{display:none}
-  /* Zahlen bleiben lateinisch-links, auch in Persisch — eine Punkt-Skala, die kippt, ist
-     keine Skala mehr. Dieselbe Entscheidung wie bei html[dir="rtl"] .num. */
-  html[dir="rtl"] .dstrip,html[dir="rtl"] .dread i,html[dir="rtl"] .obtn.dhold em,
-  html[dir="rtl"] .dage{direction:ltr;unicode-bidi:isolate}
   /* iOS Safari zoomt die GANZE Seite beim Fokus auf ein Feld unter 16px und bleibt
      danach gezoomt. Betroffen ist #oSL — genau das Feld, das laut Auftrag bestehen
      bleibt. Hoehere Spezifitaet als die bestehende Regel, damit die Reihenfolge im
      Stylesheet nichts entscheidet. Der Viewport bleibt unberuehrt: user-scalable=no
      waere die falsche Loesung, die nimmt den Zoom auch dem, der ihn braucht. */
   .ocard .ofield input,.ocard .ofield select{font-size:16px}
-  @media(max-width:520px){
-    .dstrip{gap:3px} .dbtn{font-size:12.5px;padding:7px 1px}
-    .obtn.dhold{min-height:60px} .dread{gap:11px;font-size:10px}
-    .dread i{font-size:13.5px} .dread b{max-width:none}
-  }
   /* ==== v0.39: Multi-Konto-Grid ==== */
   .agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:12px;margin-top:12px}
   .acard{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);
@@ -1052,49 +996,6 @@
       <div class="oquote" id="oQuote">—</div>
       <div class="owarn" id="oWarn" style="display:none"></div>
       <div class="orelay" id="oRelay" style="display:none"></div>
-      <!-- ==== v0.74 Stufe 1: Abstandsleiter =============================================
-           Gewaehlt wird der STOPABSTAND in Punkten, und die RICHTUNG faellt aus der
-           Leiste, in die getippt wird — nicht aus der Lage eines Preises. Grund: der
-           Preis entsteht erst beim Druecken, aus dem dann neuesten Kurs. Damit ist das,
-           was abgesetzt wird, eine halbe Sekunde alt und nicht zwanzig.
-           Eigener Kasten, NICHT in #oQuote: das wird jeden Tick per innerHTML neu
-           geschrieben, und eine Flaeche mit eigenem Zustand waere nach 1,5 s weg.
-           Sitzt UNTER #oRelay, damit der Relay-Hinweis oben bleibt, und UEBER den alten
-           Knoepfen, damit Wahl und Ausloeser am Telefon kein Scroll trennt. -->
-      <div class="dist" id="oDist" style="display:none">
-        <div class="dhead">
-          <span class="dlab" data-i18n="dist.label">Stopabstand</span>
-          <span style="flex:1"></span>
-          <span class="dage num" id="oDAge"></span>
-        </div>
-        <div class="dside buy">
-          <span class="dsl" data-i18n="dist.side.buy">Kaufen &middot; Stop unter dem Kurs</span>
-          <div class="dstrip" id="oDBuy" data-dir="buy"></div>
-        </div>
-        <div class="dside sell">
-          <span class="dsl" data-i18n="dist.side.sell">Verkaufen &middot; Stop &uuml;ber dem Kurs</span>
-          <div class="dstrip" id="oDSell" data-dir="sell"></div>
-        </div>
-        <div class="darm" id="oDArmBox" style="display:none">
-          <div class="darm-l"><span class="v" id="oDArmPx">&mdash;</span><i id="oDArmSub">&mdash;</i></div>
-          <div class="darm-r"><span class="dcap" data-i18n="dist.armed">Scharf</span>
-            <b class="v" id="oDArmSec">&mdash;</b></div>
-          <div class="dbar"><i id="oDBar"></i></div>
-        </div>
-        <div class="dread" id="oDRead"></div>
-        <div class="dwhy" id="oDWhy" style="display:none" role="status" aria-live="polite"></div>
-        <!-- .obtn ist Absicht: dann greift die CMDBUSY-Sperre in sendCmd mit. <button>
-             statt <div>, weil ein <div> kein disabled kennt und durch das Netz fiele.
-             Die Beschriftung sitzt in einem <span> OHNE Kindelemente, damit applyLang()
-             den sauberen textContent-Weg nimmt. z-index haelt sie ueber der Fuellung. -->
-        <div class="obtns dholds">
-          <button class="obtn buy dhold" id="oBuyH" type="button" disabled>
-            <span class="dcapb" data-i18n="dist.hold.buy">Kaufen &middot; halten</span><em class="num" id="oBuyHx">&mdash;</em></button>
-          <button class="obtn sell dhold" id="oSellH" type="button" disabled>
-            <span class="dcapb" data-i18n="dist.hold.sell">Verkaufen &middot; halten</span><em class="num" id="oSellHx">&mdash;</em></button>
-        </div>
-        <div class="decho" id="oDEcho"></div>
-      </div>
       <div class="obtns">
         <button class="obtn buy"  id="oBuy"  data-i18n="order.dir.buy">Kaufen</button>
         <button class="obtn sell" id="oSell" data-i18n="order.dir.sell">Verkaufen</button>
@@ -1163,6 +1064,7 @@
     <div class="card" id="mkCard" style="padding:14px">
       <div class="mknote onote" data-i18n="market.note">Gemessen, nicht vorhergesagt: der EA liest Hochs und Tiefs und sagt, was dort steht. Jede Einstufung nennt ihre Regel. Was daraus folgt, entscheidest du.</div>
       <div class="mkpick" id="mkPick"></div>
+      <div class="mkhints" id="mkHints"></div>
       <div class="mktable" id="mkTable"></div>
       <div class="mkzone">
         <span data-i18n="market.zone.label">Hinweis, wenn der R&uuml;cklauf liegt zwischen</span>
@@ -1737,9 +1639,8 @@ function paintQuote(st){
   const box=$('oQuote'), warn=$('oWarn');
   // v0.82: Ein Symbol OHNE Kurs ist seit dieser Fassung sichtbar (siehe renderOrder), und
   //   dann muss dastehen, warum nichts geht. Vorher wurde der Hinweis hier ausgeblendet --
-  //   ein stummes "—" neben zwei bedienbaren Knoepfen. Die Leiter verschwindet in diesem
-  //   Fall ohnehin von selbst (dPaint ohne dFacts), die beiden einfachen Knoepfe nicht:
-  //   die werden hier gesperrt, damit die Oberflaeche nichts anbietet, was sie nicht kann.
+  //   ein stummes "—" neben zwei bedienbaren Knoepfen. Die Knoepfe werden hier gesperrt,
+  //   damit die Oberflaeche nichts anbietet, was sie nicht kann.
   const lock=(x)=>{ const a=$('oBuy'), b=$('oSell');
                     if(a) a.disabled=x; if(b) b.disabled=x; };
   if(!d){
@@ -1948,6 +1849,8 @@ let LASTSTATE=null, LASTA=null, CCY='EUR';
 //   weiss der EA, dass jemand hinsieht.
 const MKTF=['M1','M5','M30','H1','H4'];
 let MKSY=[], MKZ=[38,62], MKOPEN='', MKDATA=null, MKT=0, MKBUSY=false;
+let MKBARS=null, MKMBUSY=false, MKSINCE={};
+try{ const o=JSON.parse(localStorage.getItem('mamalScanSince')||'{}'); if(o&&typeof o==='object') MKSINCE=o; }catch(e){}
 try{ const a=JSON.parse(localStorage.getItem('mamalScanSyms')||'[]'); if(Array.isArray(a)) MKSY=a.slice(0,12); }catch(e){}
 try{ const z=JSON.parse(localStorage.getItem('mamalScanZone')||'[]');
      if(Array.isArray(z)&&z.length===2) MKZ=[Number(z[0]),Number(z[1])]; }catch(e){}
@@ -1982,63 +1885,236 @@ function SVG(name,cls){
 }
 
 function mkBias(b){
-  if(b===1)  return {c:'up',x:SVG('up')};
-  if(b===-1) return {c:'dn',x:SVG('down')};
-  if(b===9)  return {c:'wt',x:SVG('dots')};
-  return {c:'fl',x:SVG('flat')};
+  if(b===1)  return {c:'up',w:'market.up'};
+  if(b===-1) return {c:'dn',w:'market.down'};
+  if(b===9)  return {c:'wt',w:'market.loading'};
+  return {c:'fl',w:'market.flat'};
 }
-function mkRow(sym,rows){
-  let cells='';
+// Aus Tief, Hoch, Richtung und Ruecklauf faellt der Kurs zurueck, den der EA gemessen
+//   hat. Bewusst NICHT der Live-Kurs aus quotes: der gehoert zu einem anderen Augenblick
+//   als der Ruecklauf daneben, und zwei Zahlen aus zwei Augenblicken in einer Zeile sind
+//   eine Luege, die sich wie Genauigkeit anfuehlt.
+function mkPx(r){
+  if(!r||!(r.hi>r.lo)||r.r<-0.5||r.dir===0) return null;
+  const d=r.hi-r.lo;
+  return (r.dir===1)?(r.hi-r.r*d):(r.lo+r.r*d);
+}
+// Die Spanne als KURSE, nicht als Prozent. Genau das war die Frage: wo liegt die Zone?
+function mkZonePx(r){
+  if(!r||!(r.hi>r.lo)||r.dir===0) return null;
+  const d=r.hi-r.lo, a=MKZ[0]/100, b=MKZ[1]/100;
+  return (r.dir===1) ? {lo:r.hi-b*d, hi:r.hi-a*d} : {lo:r.lo+a*d, hi:r.lo+b*d};
+}
+// Ein Hinweis entsteht NUR, wenn Einstufung und Schwungrichtung uebereinstimmen und der
+//   Ruecklauf in der selbst gesetzten Spanne liegt. Jede dieser drei Bedingungen steht im
+//   Text, den der Hinweis traegt -- er sagt, was die Regel sagt, und nichts darueber hinaus.
+function mkHit(r){
+  if(!r||r.bias===0||r.bias===9||r.dir!==r.bias||!(r.hi>r.lo)||r.r<-0.5) return false;
+  const pc=r.r*100;
+  return pc>=MKZ[0]&&pc<=MKZ[1];
+}
+// Seit wann ein Hinweis steht, misst DIESER BROWSER -- der EA liefert es nicht. Darum
+//   traegt die Zeile den Zusatz im title und keine Behauptung ueber den Markt.
+function mkSince(key,on){
+  if(!on){ if(MKSINCE[key]){ delete MKSINCE[key]; mkSinceSave(); } return 0; }
+  if(!MKSINCE[key]){ MKSINCE[key]=Date.now(); mkSinceSave(); }
+  return MKSINCE[key];
+}
+function mkSinceSave(){ try{ localStorage.setItem('mamalScanSince',JSON.stringify(MKSINCE)); }catch(e){} }
+
+function mkBar(r){
+  if(!r||!(r.hi>r.lo)||r.dir===0||r.r<-0.5)
+    return '<div class="mbar none">'+esc(t('market.bar.none'))+'</div>';
+  const pos=(r.dir===1)?(1-r.r):r.r;                  // links Tief, rechts Hoch -- immer
+  const p=Math.max(0,Math.min(1,pos))*100;
+  const za=(r.dir===1)?(1-MKZ[1]/100):(MKZ[0]/100);
+  const zb=(r.dir===1)?(1-MKZ[0]/100):(MKZ[1]/100);
+  const z1=Math.max(0,Math.min(1,Math.min(za,zb)))*100, z2=Math.max(0,Math.min(1,Math.max(za,zb)))*100;
+  const cls=(r.bias===1)?'up':(r.bias===-1)?'dn':'fl';
+  const F=x=>x.toFixed(1);
+  return '<div class="mbar '+cls+'">'
+        +'<i class="bf" style="width:'+F(p)+'%"></i>'
+        +'<i class="bz" style="left:'+F(z1)+'%;width:'+F(Math.max(0.6,z2-z1))+'%"></i>'
+        +'<i class="bm" style="left:calc('+F(p)+'% - 1.5px)"></i>'
+        +'<span class="be l">'+esc(fmtPrice(r.lo,r.dg))+'</span>'
+        +'<span class="be r">'+esc(fmtPrice(r.hi,r.dg))+'</span>'
+        +'</div>';
+}
+
+function mkSym(sym,rows){
+  let n={up:0,dn:0,fl:0};
   for(let i=0;i<MKTF.length;i++){
-    const r=rows[MKTF[i]], b=mkBias(r?r.bias:9);
-    cells+='<div class="mb '+b.c+'">'+b.x+'</div>';
+    const r=rows[MKTF[i]];
+    if(!r||r.bias===9) continue;
+    n[r.bias===1?'up':r.bias===-1?'dn':'fl']++;
   }
-  return '<div class="mkrow'+(MKOPEN===sym?' open':'')+'" data-sy="'+esc(sym)+'">'
-        +'<div class="ms">'+esc(sym)+'</div>'+cells+'</div>'
-        +(MKOPEN===sym?mkDetail(sym,rows):'');
-}
-// Der ausfuehrliche Teil. Hier steht je Zeiteinheit die Regel, der letzte Schwung und
-//   der Ruecklauf -- und NUR wenn er in der selbst gesetzten Spanne liegt, der Hinweis.
-function mkDetail(sym,rows){
-  let h='<div class="mkdet">';
+  let h='<div class="mksym"><div class="mkst"><span class="msn">'+esc(sym)+'</span>'
+       +'<span class="msum">'+esc(t('market.sum',{up:n.up,dn:n.dn,fl:n.fl}))+'</span></div>';
   for(let i=0;i<MKTF.length;i++){
-    const tf=MKTF[i], r=rows[tf];
-    h+='<div class="md">';
-    if(!r){ h+='<div class="mdt">'+tf+' &middot; '+esc(t('market.wait'))+'</div></div>'; continue; }
-    const name=(r.bias===1)?t('market.up'):(r.bias===-1)?t('market.down')
-              :(r.bias===9)?t('market.loading'):t('market.flat');
-    h+='<div class="mdt">'+tf+' &middot; '+esc(name)+'</div>';
-    h+='<div class="mdr">'+esc(
-         (r.bias===1)?t('market.rule.up'):(r.bias===-1)?t('market.rule.down')
-        :(r.bias===9)?t('market.rule.loading'):t('market.rule.flat'))+'</div>';
-    if(r.dir!==0&&r.hi>r.lo){
-      const a=(r.dir===1)?r.lo:r.hi, b=(r.dir===1)?r.hi:r.lo;   // in Richtung der Bewegung lesen
-      h+='<div class="mdf">'+esc(t('market.swing'))+' '+esc(fmtPrice(a,r.dg))
-        +' \u2192 '+esc(fmtPrice(b,r.dg));
-      if(r.r>=-0.5) h+=' &middot; '+esc(t('market.retr'))+' '+de(r.r*100,0)+'%';
-      h+='</div>';
-      // Der Hinweis. Er kommt nur, wenn die Einstufung UND die Richtung des Schwungs
-      //   zusammenpassen und der Ruecklauf in der Spanne liegt, die du selbst gesetzt hast.
-      const pc=r.r*100;
-      if(r.bias!==0&&r.bias!==9&&r.dir===r.bias&&pc>=MKZ[0]&&pc<=MKZ[1])
-        h+='<div class="mdh">'+esc(t(r.bias===1?'market.hint.up':'market.hint.down',
-             {pc:de(pc,0),a:de(MKZ[0],0),b:de(MKZ[1],0)}))+'</div>';
-    }
-    h+='</div>';
+    const tf=MKTF[i], r=rows[tf], b=mkBias(r?r.bias:9), key=sym+'|'+tf;
+    const pc=(r&&r.r>=-0.5)?de(r.r*100,0)+'%':'—';
+    h+='<div class="mktf'+(MKOPEN===key?' open':'')+'" data-k="'+esc(key)+'">'
+      +'<span class="mtf">'+tf+'</span>'
+      +'<span class="mw '+b.c+'">'+esc(t(b.w))+'</span>'
+      +mkBar(r)
+      +'<span class="mpc">'+pc+'</span></div>';
+    if(MKOPEN===key) h+=mkMini(sym,tf,r);
   }
   return h+'</div>';
 }
+
+// Das Kerzenbild. Die Kerzen kommen ueber /series -- dieselbe Quelle wie der grosse Chart.
+//   Das geht ohne Streit, weil der grosse Chart nichts abfragt, solange diese Reiter offen
+//   ist (chLoad prueft vis(#orderCard)). Ein zweiter Kanal im EA waere dafuer zu viel.
+function mkMini(sym,tf,r){
+  let h='<div class="mkmini"><div class="mkmt">'+esc(sym)+' '+tf+'</div>';
+  h+='<div class="mkmr">'+esc(
+       (!r||r.bias===9)?t('market.rule.loading')
+      :(r.bias===1)?t('market.rule.up'):(r.bias===-1)?t('market.rule.down'):t('market.rule.flat'))+'</div>';
+  h+='<div class="mkmc">'+((MKBARS&&MKBARS.key===sym+'|'+tf&&MKBARS.bars&&MKBARS.bars.length)
+      ? '<canvas id="mkCan"></canvas>'
+      : '<div class="mkmw">'+esc(MKBARS&&MKBARS.key===sym+'|'+tf&&MKBARS.err?MKBARS.err:t('market.mini.wait'))+'</div>')+'</div>';
+  if(r&&r.hi>r.lo&&r.dir!==0){
+    const a=(r.dir===1)?r.lo:r.hi, b=(r.dir===1)?r.hi:r.lo, z=mkZonePx(r), px=mkPx(r);
+    h+='<div class="mkmf">'+esc(t('market.swing'))+' '+esc(fmtPrice(a,r.dg))+' \u2192 '+esc(fmtPrice(b,r.dg));
+    if(r.r>=-0.5) h+='<br>'+esc(t('market.retr'))+' '+de(r.r*100,0)+'%'
+                   +(px!=null?' \u00b7 '+esc(t('market.now'))+' '+esc(fmtPrice(px,r.dg)):'');
+    if(z) h+='<br>'+esc(t('market.zonepx',{a:de(MKZ[0],0),b:de(MKZ[1],0),
+              p1:fmtPrice(z.lo,r.dg),p2:fmtPrice(z.hi,r.dg)}));
+    h+='</div>';
+    if(mkHit(r)) h+='<div class="mkmh">'+esc(t(r.bias===1?'market.hint.up':'market.hint.down',
+      {pc:de(r.r*100,0),a:de(MKZ[0],0),b:de(MKZ[1],0)}))+'</div>';
+  }
+  return h+'</div>';
+}
+
+async function mkMiniLoad(force){
+  if(!MKOPEN) return;
+  const pr=MKOPEN.split('|'), sym=pr[0], tf=pr[1];
+  if(MKMBUSY) return;
+  if(!force&&MKBARS&&MKBARS.key===MKOPEN&&Date.now()-MKBARS.at<3500) return;
+  MKMBUSY=true;
+  try{
+    const j=await (await fetch('/series'+AQ('sym='+encodeURIComponent(sym)+'&tf='+encodeURIComponent(tf)+'&n=120'))).json();
+    if(j&&j.error==='auth'){ location.href='/login'; return; }
+    if(MKOPEN!==sym+'|'+tf) return;                   // zwischendurch umgeschaltet
+    MKBARS={key:MKOPEN, at:Date.now(), bars:(j&&j.ok&&Array.isArray(j.bars))?j.bars:[],
+            dg:(j&&j.digits!=null)?Number(j.digits):2, src:(j&&j.src)||'',
+            err:(j&&!j.ok)?(j.error||''):''};
+  }catch(e){ MKBARS={key:MKOPEN,at:Date.now(),bars:[],dg:2,src:'',err:String(e&&e.message||e)}; }
+  MKMBUSY=false;
+  mkRender();
+}
+
+// Gezeichnet wird in Preis und Index, nicht in Pixeln: die Fibo-Linien liegen auf dem
+//   Kurs, den der EA gemessen hat, nicht auf einer Stelle im Bild.
+function mkDraw(){
+  const cv=$('mkCan'); if(!cv||!MKBARS||MKBARS.key!==MKOPEN) return;
+  const bars=MKBARS.bars||[]; if(!bars.length) return;
+  const by={}; ((MKDATA&&MKDATA.rows)||[]).forEach(function(x){ (by[x.sym]=by[x.sym]||{})[x.tf]=x; });
+  const pr=MKOPEN.split('|'), r=(by[pr[0]]||{})[pr[1]];
+  const box=cv.parentNode, dpr=Math.min(3,window.devicePixelRatio||1);
+  const W=Math.max(40,Math.round(box.clientWidth)), H=Math.max(40,Math.round(box.clientHeight));
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){ cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr); }
+  const g=cv.getContext('2d'); g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,W,H);
+  const cs=getComputedStyle(document.body);
+  const col=(n,f)=>(cs.getPropertyValue(n)||'').trim()||f;
+  // Die Beschriftung hat Vorrang vor dem Bild: erst messen, wie breit der Kurs ueberhaupt
+  //   schreibt, dann den Rand dafuer freiraeumen. Umgekehrt stand da "4.330,:" -- eine
+  //   abgeschnittene Zahl ist schlimmer als gar keine, weil sie trotzdem gelesen wird.
+  //   fmtPrice setzt Richtungsmarken fuers RTL-Layout; auf der Leinwand gibt es keine
+  //   Leserichtung, dort waeren sie nur unsichtbare Breite.
+  const NUM=(v,d)=>fmtPrice(v,d).replace(/[\u2066-\u2069]/g,'');
+  g.font='9px '+col('--mono','monospace'); g.textBaseline='middle';
+  const lv=[0,38.2,50,61.8,100], lab=[];
+  let PR=4;
+  if(r&&r.hi>r.lo&&r.dir!==0){
+    const d0=r.hi-r.lo;
+    for(const L of lv){
+      const v=(r.dir===1)?(r.hi-L/100*d0):(r.lo+L/100*d0);
+      const s=String(L).replace('.',',').replace(/,0$/,'')+'% '+NUM(v,r.dg);
+      lab.push({L:L,v:v,s:s}); PR=Math.max(PR,g.measureText(s).width+7);
+    }
+    PR=Math.min(PR,W*0.46);
+  }
+  const iw=Math.max(20,W-PR-4), PL=2;
+  let lo=Infinity, hi=-Infinity;
+  for(const b of bars){ if(b[3]<lo) lo=b[3]; if(b[2]>hi) hi=b[2]; }
+  if(r&&r.hi>r.lo){ lo=Math.min(lo,r.lo); hi=Math.max(hi,r.hi); }
+  if(!(hi>lo)) return;
+  const pad=(hi-lo)*0.06; lo-=pad; hi+=pad;
+  const Y=v=>H-((v-lo)/(hi-lo))*H;
+  // Zone zuerst, damit die Kerzen darauf liegen und nicht darunter verschwinden.
+  const z=r?mkZonePx(r):null;
+  if(z){ g.fillStyle=col('--amber-bg','#fdf3e0'); g.fillRect(0,Y(z.hi),W-PR,Math.max(1.5,Y(z.lo)-Y(z.hi))); }
+  const cw=iw/bars.length, bw=Math.max(1,Math.min(7,cw*0.68));
+  for(let i=0;i<bars.length;i++){
+    const b=bars[i], x=PL+i*cw+cw/2, up=b[4]>=b[1];
+    g.strokeStyle=up?col('--green','#1a8f45'):col('--red','#d4183d');
+    g.fillStyle=g.strokeStyle; g.lineWidth=1;
+    g.beginPath(); g.moveTo(Math.round(x)+0.5,Y(b[2])); g.lineTo(Math.round(x)+0.5,Y(b[3])); g.stroke();
+    const y1=Y(Math.max(b[1],b[4])), y2=Y(Math.min(b[1],b[4]));
+    g.fillRect(x-bw/2,y1,bw,Math.max(1,y2-y1));
+  }
+  // Fibonacci ueber den letzten Schwung, beschriftet mit dem KURS -- eine Prozentzahl
+  //   ohne Kurs beantwortet die Frage "wo?" nicht.
+  if(lab.length){
+    for(const o of lab){
+      const y=Y(o.v);
+      g.strokeStyle=col('--line','#dcdcdc'); g.lineWidth=1;
+      g.setLineDash(o.L===0||o.L===100?[]:[3,3]);
+      g.beginPath(); g.moveTo(0,Math.round(y)+0.5); g.lineTo(W-PR,Math.round(y)+0.5); g.stroke();
+      g.setLineDash([]);
+      g.fillStyle=col('--txt3','#8a8a8a'); g.textAlign='left';
+      g.fillText(o.s,W-PR+3,y);
+    }
+    const now=mkPx(r);
+    if(now!=null){
+      const y=Y(now);
+      g.strokeStyle=col('--txt','#111'); g.lineWidth=1.4;
+      g.beginPath(); g.moveTo(0,Math.round(y)+0.5); g.lineTo(W-PR,Math.round(y)+0.5); g.stroke();
+    }
+  }
+}
+
+// Was JETZT zutrifft, ganz oben, im Klartext -- und wenn nichts zutrifft, steht das da.
+function mkHints(){
+  const box=$('mkHints'); if(!box) return;
+  const by={}; ((MKDATA&&MKDATA.rows)||[]).forEach(function(r){ (by[r.sym]=by[r.sym]||{})[r.tf]=r; });
+  const out=[], seen={};
+  for(let k=MKTF.length-1;k>=0;k--){                  // grosse Zeiteinheit zuerst
+    for(let i=0;i<MKSY.length;i++){
+      const sym=MKSY[i], tf=MKTF[k], r=(by[sym]||{})[tf], key=sym+'|'+tf;
+      const on=mkHit(r); seen[key]=true;
+      const since=mkSince(key,on);
+      if(!on) continue;
+      const z=mkZonePx(r), min=Math.max(0,Math.round((Date.now()-since)/60000));
+      out.push('<div class="mkh"><b>'+esc(sym)+'</b> <b>'+tf+'</b>'
+        +'<span class="hdir '+(r.bias===1?'up':'dn')+'">'+esc(t(r.bias===1?'market.up':'market.down'))+'</span>'
+        +'<span>'+esc(t('market.hint.short',{pc:de(r.r*100,0),a:de(MKZ[0],0),b:de(MKZ[1],0)}))+'</span>'
+        +(z?'<span class="hz">'+esc(t('market.zoneshort'))+' '+esc(fmtPrice(z.lo,r.dg))+'\u2013'+esc(fmtPrice(z.hi,r.dg))+'</span>':'')
+        +'<span class="hsince" title="'+esc(t('market.since.why'))+'">'+esc(t('market.since',{min:min}))+'</span></div>');
+    }
+  }
+  for(const k in MKSINCE) if(!seen[k]) mkSince(k,false);
+  const h='<div class="mkht">'+esc(t('market.hints.title'))+'</div>'
+        +(out.length?'<div class="mkhl">'+out.join('')+'</div>'
+                    :'<div class="mkhnone">'+esc(t('market.hints.none'))+'</div>');
+  if(box.dataset.h!==h){ box.innerHTML=h; box.dataset.h=h; }
+}
+
 function mkRender(){
   const box=$('mkTable'); if(!box) return;
   mkPick();
-  if(!MKSY.length){ box.innerHTML='<div class="mkfoot">'+esc(t('market.none'))+'</div>'; box.dataset.h='-'; return; }
+  if(!MKSY.length){ box.innerHTML='<div class="mkfoot">'+esc(t('market.none'))+'</div>'; box.dataset.h='-';
+                    const hb=$('mkHints'); if(hb){ hb.innerHTML=''; hb.dataset.h=''; } return; }
+  mkHints();
   const by={};
   ((MKDATA&&MKDATA.rows)||[]).forEach(function(r){ (by[r.sym]=by[r.sym]||{})[r.tf]=r; });
-  let h='<div class="mkhead"><span></span>';
-  for(let i=0;i<MKTF.length;i++) h+='<span>'+MKTF[i]+'</span>';
-  h+='</div>';
-  for(let i=0;i<MKSY.length;i++) h+=mkRow(MKSY[i],by[MKSY[i]]||{});
+  let h='';
+  for(let i=0;i<MKSY.length;i++) h+=mkSym(MKSY[i],by[MKSY[i]]||{});
   if(box.dataset.h!==h){ box.innerHTML=h; box.dataset.h=h; }
+  mkDraw();
   const f=$('mkFoot');
   if(f){
     const at=MKDATA&&MKDATA.at?new Date(MKDATA.at):null;
@@ -2061,6 +2137,7 @@ async function mkLoad(force){
   }catch(e){}
   MKBUSY=false;
   mkRender();
+  mkMiniLoad(false);
 }
 (function(){
   const pick=$('mkPick'), tab=$('mkTable'), z1=$('mkZ1'), z2=$('mkZ2');
@@ -2069,13 +2146,14 @@ async function mkLoad(force){
     const sy=b.dataset.sy, i=MKSY.indexOf(sy);
     // Zwoelf ist die Grenze des EA. Mehr waere ohnehin kein Ueberblick mehr.
     if(i>=0) MKSY.splice(i,1); else if(MKSY.length<12) MKSY.push(sy);
-    if(MKOPEN&&MKSY.indexOf(MKOPEN)<0) MKOPEN='';
+    if(MKOPEN&&MKSY.indexOf(MKOPEN.split('|')[0])<0){ MKOPEN=''; MKBARS=null; }
     mkSave(); mkRender(); mkLoad(true);
   });
   if(tab) tab.addEventListener('click',function(ev){
-    const r=ev.target.closest('.mkrow'); if(!r) return;
-    MKOPEN=(MKOPEN===r.dataset.sy)?'':r.dataset.sy;
-    mkRender();
+    const r=ev.target.closest('.mktf'); if(!r||!r.dataset.k) return;
+    MKOPEN=(MKOPEN===r.dataset.k)?'':r.dataset.k;
+    MKBARS=null; mkRender();
+    if(MKOPEN) mkMiniLoad(true);
   });
   function zone(){
     let a=Math.round(Number(z1.value)), b=Math.round(Number(z2.value));
@@ -2090,6 +2168,7 @@ async function mkLoad(force){
     z1.value=String(MKZ[0]); z2.value=String(MKZ[1]);
     z1.addEventListener('change',zone); z2.addEventListener('change',zone);
   }
+  window.addEventListener('resize',function(){ mkDraw(); });
   setInterval(function(){ mkLoad(false); },4000);
 })();
 
@@ -2193,501 +2272,6 @@ async function planSet(v){
 // v0.73-fix: Sitzt diese Seite auf einem Relay? Dann kann KEIN Befehl ausgefuehrt werden.
 let ISRELAY=false;
 
-// ==== v0.74 Stufe 1: Abstandsleiter — tippen legt scharf, halten loest aus ===============
-// Vier Entscheidungen, die man an den Zahlen nachlesen kann:
-//
-//  * Gewaehlt wird ein ABSTAND in Punkten, kein Preis. Der Preis entsteht erst bei
-//    pointerdown aus dem dann neuesten Kurs. Darum darf das Scharfe 20 s leben, ohne in
-//    OPEN_MAX_ARM_MS (server.js) zu laufen: armedms misst das Alter der PREISINFORMATION,
-//    und die ist beim Absenden rund eine halbe Sekunde plus Bildalter alt. Eine
-//    Preis-Geste muesste bei 14 s abbrechen — diese nicht.
-//
-//  * Die RICHTUNG faellt aus der Leiste, in die getippt wird; es gibt zwei. Damit ist
-//    immer nur EIN Halte-Knopf lebendig, der andere traegt disabled im DOM und feuert
-//    gar kein pointerdown. Die Richtung kann unter der Hand nicht kippen: sie wird nicht
-//    aus einer Kurslage erschlossen, sondern ausgesprochen.
-//
-//  * Das Alter des Zustands laeuft HIER weiter, nicht nur in tick(). Bei totem Server
-//    bleibt diese Karte sichtbar; eine Zahl aus tick() stuende fuer immer auf ihrem
-//    letzten guten Wert. DAGE + Zeitablauf braucht keinen erfolgreichen Abruf.
-//
-//  * Eigener Takt statt eines Hakens in paintQuote. Die Funktion hat ZWEI fruehe
-//    Rueckkehrpunkte (kein Kurs; Stop-Feld leer oder unlesbar). Ein Aufruf an ihrem Ende
-//    verpasst beide, und ein leeres Stop-Feld ist der NORMALE Startzustand — die Flaeche
-//    waere unerreichbar gewesen.
-//
-// Was diese Flaeche NICHT rechnet: Lot, Ziel, Geldrisiko. Der Faktor Tickwert/Ticksize
-// steht in keinem Feld des Zustands-JSON, InpMaxLot auch nicht — der Browser weiss nicht
-// einmal, OB der Deckel greift. Jede Geldzahl hier ist darum ein DACH und ist als Dach
-// beschriftet. Im ganzen Block steht kein deutscher Textliteral, nur t()-Aufrufe.
-let DAGE=9e9, DAT=0;        // aus tick() nachgetragen: Bildalter + oertlicher Zeitablauf
-const D_ARM_MS=20000;       // so lange bleibt ein gewaehlter Abstand scharf
-const D_HOLD_MS=600;        // so lange muss gehalten werden
-const D_STALE_MS=20000;     // wie renderState und die Veraltungsgrenze im Server
-let DSEL=0;                 // gewaehlter Abstand in Punkten, 0 = nichts gewaehlt
-let DDIR='';                // 'buy' | 'sell' — faellt aus der Leiste, nie aus dem Knopf
-let DARM=null;              // {pts,dir,key,at} — scharf
-let DHOLD=null;             // laufende Haltegeste, mit EINGEFRORENEM Preis
-let DDRAG=null;             // laufende Wisch-Wahl auf einer Leiste
-let DSKIP=false, DECHO=false;
-// Kurz und rein alphanumerisch: uebersteht die Bereinigung des Servers unveraendert.
-const dKey=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const dAgeMs=()=>DAGE+(DAT?Date.now()-DAT:0);
-
-function dSay(kind,text){
-  const e=$('oDEcho'); if(!e||!text) return;
-  e.innerHTML='<div class="cmsg '+esc(kind)+'">'+esc(text)+'</div>';
-}
-
-// Alles, was eine Entscheidung braucht, aus EINER Quelle — damit Anzeige und Pruefung
-// nicht auseinanderlaufen koennen. null, wenn die Flaeche nichts zu sagen hat.
-function dFacts(){
-  const st=LASTSTATE, sel=$('oSym');
-  if(!st||!sel) return null;
-  // v0.80: EINE Frage statt zweier display-Vergleiche -- siehe vis().
-  if(!vis($('orderCard'))) return null;
-  const sy=sel.value, d=((st.quotes)||{})[sy];
-  if(!sy||!d) return null;
-  const pt=Number(d.pt), bid=Number(d.bid), ask=Number(d.ask);
-  if(!(pt>0)||!(bid>0)||!(ask>0)||ask<bid) return null;
-  // Der EA faellt bei MODE_DIGITS<=0 selbst auf 5 zurueck; hier noch einmal, weil ein
-  //   toFixed(0) auf einem fuenfstelligen Paar eine Order auf ganzzahligem Preis waere.
-  const dg=(isFinite(+d.dg)&&+d.dg>0)?Math.min(8,Math.round(+d.dg)):5;
-  const pipF=(dg===5||dg===3)?10:1;                    // Pip() aus dem EA
-  const spr=Math.max(0,Math.round((ask-bid)/pt));
-  const stp=Math.max(0,Math.round(Number(d.stp)||0));  // stp ist in PUNKTEN, nicht Pips
-  const minPts=Math.max(0,Math.round((Number(st.minStopPips)||0)*pipF));
-  // Drei Schranken, die groesste gewinnt, und jede hat eine Zeile im EA:
-  //   stp+1   — DoEntry lehnt dist<=stoplevel ab, also ist stp selbst noch zu nah
-  //   spr+1   — die Hausregel „Stop unter Geld" ist rechnerisch dist*pt > ask−bid.
-  //             DAS ist der Grund, warum es bei 12 Punkten Spread keinen 2-Punkte-Stop
-  //             gibt — nicht InpMinStopPips. Der engste moegliche ist dann 13 Punkte.
-  //   minPts  — InpMinStopPips*Pip(), Gleichstand ist dort erlaubt
-  const floor=Math.max(1,stp+1,spr+1,minPts);
-  return {st:st,sy:sy,d:d,pt:pt,dg:dg,pipF:pipF,bid:bid,ask:ask,
-          spr:spr,stp:stp,minPts:minPts,floor:floor};
-}
-
-// Sieben Stufen ueber knapp zwei Dekaden, dicht am nahen Ende, auf glatte Zahlen gerundet:
-//   eine Stufe, die ihre Zahl wechselt, erzieht das Muskelgedaechtnis falsch. Gerechnet:
-//   Spread 12 -> 13 20 40 80 150 300 600 (die zweite Stufe sind genau 2 Pips);
-//   Spread 1 -> 2 4 8 15 30 60 100.
-function dRungs(fl){
-  const nice=x=>{ const p=Math.pow(10,Math.floor(Math.log10(x))), m=x/p;
-    return Math.round((m<1.2?1:m<1.8?1.5:m<2.5?2:m<3.5?3:m<4.5?4:m<5.5?5:m<7?6:m<9?8:10)*p); };
-  const out=[fl]; let v=fl;
-  while(out.length<7){ v=nice(v*1.85);
-    if(v<=out[out.length-1]) v=out[out.length-1]+1; out.push(v); }
-  return out;
-}
-
-// Jede Lage, in der ein Halten sicher ins Leere liefe. STRENGER als der alte Klickweg,
-//   und das ist Absicht: dort steht ein confirm() und eine ausdrueckliche Entscheidung,
-//   hier laeuft eine Fuellung. 600 ms Fuellung anzubieten und danach eine Ablehnung zu
-//   liefern, ist eine Luege mit dem Koerper. Der alte Weg bleibt unberuehrt — damit
-//   bleibt der EA die Instanz, die den echten Grund ins Journal schreibt.
-function dGate(){
-  if(ISRELAY) return t('order.relay');
-  if(!(DAT>0)) return t('dist.lock.wait');
-  const a=dAgeMs();
-  if(a>D_STALE_MS) return t('dist.lock.stale',{sec:Math.round(a/1000)});
-  const f=dFacts(); if(!f) return t('order.err.noQuote');
-  // Nur Charts mit lebender EA-Instanz fuehren buy/sell aus — der Server lehnt sonst ab.
-  const act=Array.isArray(f.st.active)?f.st.active:null;
-  if(act&&act.length&&act.indexOf(f.sy)<0) return t('dist.lock.noInstance',{sym:f.sy});
-  const br=blockReason(f.st); if(br) return br;
-  const cap=Number(f.st.dayBudget)||0, left=cap-(Number(f.st.dayRisk)||0);
-  if(cap>0&&left<=0) return t('dist.lock.dayBudget',{cap:de(cap,2)});
-  if(CMDBUSY) return t('dist.lock.busy');
-  return '';
-}
-
-// Der Preis, der abgesetzt wuerde — und jede Pruefung aus placeOrder, nur ohne Dialog.
-//   Kauf gegen BRIEF, Verkauf gegen GELD, genau wie DoEntry. Erst runden, dann pruefen:
-//   das Runden auf dg kann den Stop ueber die Grenze schieben.
-function dLevel(dir){
-  const f=dFacts(); if(!f) return {err:t('order.err.noQuote')};
-  if(!DARM) return {err:t('dist.err.notArmed')};
-  if(DARM.dir!==dir){ return {err:(dir==='buy')?t('dist.err.onlySell'):t('dist.err.onlyBuy')}; }
-  let raw; if(dir==='buy') raw=f.ask-DARM.pts*f.pt; else raw=f.bid+DARM.pts*f.pt;
-  const a1=raw.toFixed(f.dg), px=Number(a1);
-  if(dir==='buy'  && !(px<f.bid)) return {err:t('order.err.buyStop')};
-  if(dir==='sell' && !(px>f.ask)) return {err:t('order.err.sellStop')};
-  let pts; if(dir==='buy') pts=(f.ask-px)/f.pt; else pts=(px-f.bid)/f.pt;
-  if(f.stp>0 && pts<=f.stp) return {err:t('quote.warn.tooClose',{dist:pts.toFixed(0),min:f.stp})};
-  if(f.minPts>0 && pts<f.minPts) return {err:t('dist.err.minStop',{min:f.minPts})};
-  return {a1:a1,px:px,pts:Math.round(pts),dg:f.dg};
-}
-
-// Waehrend des Haltens wird NICHT neu gerechnet — der Preis ist eingefroren, sonst waere
-//   das, was man gedrueckt hat, nicht das, was gesendet wird. Geprueft wird nur, ob er
-//   zum fortlaufenden Kurs noch passt; passt er nicht, bricht die Geste ab, statt in eine
-//   Ablehnung zu laufen.
-function dStillOk(h){
-  const f=dFacts(); if(!f) return false;
-  const px=Number(h.a1);
-  if(h.dir==='buy'  && !(px<f.bid)) return false;
-  if(h.dir==='sell' && !(px>f.ask)) return false;
-  let pts; if(h.dir==='buy') pts=(f.ask-px)/f.pt; else pts=(px-f.bid)/f.pt;
-  return !(f.stp>0 && pts<=f.stp);
-}
-
-// Geste 1. Dieser Pfad kennt sendCmd NICHT und kann strukturell keine Order ausloesen.
-//   Der Entdopplungs-Schluessel wird GENAU HIER gezogen, einmal je Scharflegen: dann sind
-//   Doppeltipp, zweiter Tab, neu geladene Seite und ein wiederholter Request EINE Order,
-//   zwei gewollte Trades aber zwei.
-function dArm(dir,pts){
-  const f=dFacts(); if(!f) return;
-  // Der alte Grund gilt nicht mehr, sobald neu gewaehlt wird. Ohne das klebte „Verfallen"
-  //   oder „Zu kurz gehalten" unter einer frisch scharfen Geste — eine Meldung, die einen
-  //   Zustand beschreibt, den es nicht mehr gibt, ist schlimmer als keine.
-  const ec=$('oDEcho'); if(ec) ec.innerHTML='';
-  if(dGate()){ DSEL=0; DDIR=''; DARM=null; dPaint(); return; }
-  if(!(pts>=f.floor)){ DSEL=0; DDIR=''; DARM=null; dPaint(); return; }
-  DSEL=pts; DDIR=dir;
-  DARM={pts:pts,dir:dir,key:dKey(),at:Date.now()};
-  dPaint();
-}
-function dDisarm(why){
-  DSEL=0; DDIR=''; DARM=null;
-  if(why) dSay('bad',why);
-  dPaint();
-}
-function dClear(h){
-  if(h.raf) cancelAnimationFrame(h.raf);
-  // Ohne Uebergang sofort auf 0. Glitte die Fuellung zurueck, saehe der Abbruch aus wie
-  //   ein Weiterlaufen — der gefaehrlichste Irrtum, den dieser Knopf machen kann.
-  if(h.btn) h.btn.style.setProperty('--df','0');
-  const bar=$('oDBar'); if(bar){ bar.style.background=''; bar.style.width='0%'; }
-}
-function dAbort(why){
-  const h=DHOLD; if(!h) return;
-  DHOLD=null; dClear(h);
-  if(why) dSay('bad',why);
-  dPaint();
-}
-
-// Die EINZIGE Stelle dieser Flaeche, die sendet.
-function dFire(){
-  const h=DHOLD; if(!h||h.fired) return;
-  h.fired=true; DHOLD=null; dClear(h);
-  // Letzte Pruefung, mit der frischesten Lage. Die letzte Pruefung ist nicht die erste.
-  const g=dGate();
-  if(g||!DARM||DARM.dir!==h.dir||Date.now()-DARM.at>D_ARM_MS||!dStillOk(h)){
-    dDisarm(g||t('dist.why.stale')); return;
-  }
-  const sel=$('oSym'); if(!sel) return;
-  const sy=sel.value, key=DARM.key;
-  // armedms ist das Alter der PREISINFORMATION: Bildalter beim Einfrieren plus Haltedauer.
-  //   NICHT die Zeit seit dem Tippen — ein Abstand veraltet nicht, ein Preis schon.
-  const armed=Math.max(0,Math.round(h.age0+(performance.now()-h.t0)));
-  let dirTx; if(h.dir==='buy') dirTx=t('order.dir.buy'); else dirTx=t('order.dir.sell');
-  const label=dirTx+' '+sy+' · '+de(h.pts,0)+' '+t('unit.points.price');
-  // Kopplung Leiter -> Textfeld: was abgesetzt wurde, steht danach im Feld. Mit dem
-  //   Dezimalzeichen der Sprache, denn gelesen wird es nur ueber parseNum(); gesendet
-  //   wird a1 getrennt davon, punktdezimal mit genau dg Stellen.
-  const fld=$('oSL'); if(fld) fld.value=h.a1.replace('.',decSep());
-  DSEL=0; DDIR=''; DARM=null;        // ein Scharflegen, eine Order
-  DECHO=true; dPaint();
-  try{ if(navigator.vibrate) navigator.vibrate(18); }catch(e){}
-  // Das Halten IST die Bestaetigung — kein confirm(). placeOrder() behaelt seinen Dialog.
-  sendCmd(h.dir,sy,h.a1,label,'&key='+encodeURIComponent(key)+'&armedms='+armed);
-}
-
-function dStep(){
-  const h=DHOLD; if(!h||h.fired) return;
-  if(!dStillOk(h)){ dAbort(t('dist.why.moved')); return; }
-  const el=performance.now()-h.t0, p=Math.min(1,el/D_HOLD_MS);
-  // requestAnimationFrame STEHT STILL, wenn der Tab in den Hintergrund geht — beim
-  //   Wegschalten auf eine andere App, beim Sperren des Bildschirms. Ohne diese Schranke
-  //   laege die Geste eingefroren da, und beim Zurueckkommen waere el riesig, p>=1 und die
-  //   Order ginge SOFORT raus, ohne dass noch ein Finger auf dem Knopf liegt. Das ist der
-  //   gefaehrlichste Ablauf, den dieser Knopf haben kann: ein Trade ohne Geste.
-  //   Ueber 1800 ms kann nur kommen, wer Bilder verloren hat — ein echtes Halten feuert
-  //   bei 600 ms und kehrt hier nie wieder zurueck. Gemessen wird die Zeit, die
-  //   VERGANGEN ist, nicht die, die gehalten wurde; die beiden sind nur dann dasselbe,
-  //   wenn die Seite sichtbar blieb.
-  if(el>D_HOLD_MS*3){ dAbort(t('dist.why.cancelled')); return; }
-  h.btn.style.setProperty('--df',p.toFixed(3));
-  // Die Fuellung laeuft ZUSAETZLICH auf dem Balken oberhalb der Knoepfe: am Telefon
-  //   verdeckt der Daumen den Knopf, den Balken aber nicht. Ohne diese zweite Spur haelt
-  //   der Nutzer bei JEDER Order 600 ms blind.
-  const bar=$('oDBar');
-  if(bar){ bar.style.width=(p*100).toFixed(1)+'%';
-    bar.style.background=(h.dir==='buy')?'var(--good)':'var(--crit)'; }
-  const sec=$('oDArmSec');
-  if(sec) sec.textContent=t('dist.holding',{sec:de(Math.min(D_HOLD_MS,el)/1000,1)});
-  if(p>=1){ dFire(); return; }
-  h.raf=requestAnimationFrame(dStep);
-}
-
-// Geste 2. EIN Codepfad fuer Finger und Maus: bei Einzelzeiger-Geraeten ist pointerId
-//   konstant und isPrimary immer true, es braucht keinen Maus-Zweig. setPointerCapture ist
-//   Pflicht — ohne ihn bliebe der Knopf gedrueckt, wenn der Daumen abrutscht.
-function dStart(ev,btn,dir){
-  if(DHOLD||btn.disabled||CMDBUSY) return;
-  if(ev.isPrimary===false) return;
-  if(ev.button!=null&&ev.button>0) return;
-  const g=dGate(); if(g){ dSay('bad',g); dPaint(); return; }
-  const r=dLevel(dir); if(r.err){ dSay('bad',r.err); dPaint(); return; }
-  if(ev.preventDefault) ev.preventDefault();
-  if(ev.pointerId!=null){ try{ btn.setPointerCapture(ev.pointerId); }catch(e){} }
-  // Der Preis wird JETZT eingefroren, zusammen mit dem Alter des Bildes, aus dem er
-  //   stammt. Beides geht als armedms mit.
-  DHOLD={btn:btn,dir:dir,t0:performance.now(),raf:0,a1:r.a1,px:r.px,pts:r.pts,dg:r.dg,
-         age0:dAgeMs(),fired:false};
-  let xf; if(dir==='buy') xf=$('oBuyHx'); else xf=$('oSellHx');
-  if(xf) xf.textContent=fmtPrice(r.px,r.dg);
-  dPaint(); dStep();
-}
-
-function dPaint(){
-  const wrap=$('oDist'); if(!wrap) return;
-  // Verfall wird HIER geprueft und nicht erst beim Druecken: der Nutzer muss es sehen.
-  if(DARM && Date.now()-DARM.at>D_ARM_MS){
-    DARM=null; DSEL=0; DDIR=''; dSay('bad',t('dist.why.expired'));
-  }
-  const f=dFacts();
-  if(!f){
-    wrap.style.display='none';
-    if(DHOLD){ const h=DHOLD; DHOLD=null; dClear(h); }
-    DARM=null; DSEL=0; DDIR=''; return;
-  }
-  wrap.style.display='';
-  const gate=dGate();
-  if(gate&&DARM&&!DHOLD){ DARM=null; DSEL=0; DDIR=''; }
-
-  // Die Sprossen. Umgebaut wird NIE, solange ein Finger unten liegt oder gehalten wird:
-  //   die Untergrenze folgt dem Spread, und eine Leiste, die unter dem Finger neu
-  //   entsteht, verschiebt das Tippziel. LANG steht im Schluessel, weil die Beschriftung
-  //   ueber de() laeuft — heute ohne Wirkung bei ganzen Zahlen, morgen vielleicht nicht.
-  const rg=dRungs(f.floor), want=rg.join(',')+'|'+LANG;
-  [['oDBuy','buy'],['oDSell','sell']].forEach(function(r){
-    const el=$(r[0]); if(!el) return;
-    if(el.dataset.h!==want && !DDRAG && !DHOLD){
-      el.innerHTML=rg.map(function(v){
-        let mk=''; if(v===f.floor) mk=esc(t('dist.rung.min'));
-        return '<button type="button" class="dbtn" data-p="'+v+'">'
-             + esc(de(v,0))+'<u>'+mk+'</u></button>'; }).join('');
-      el.dataset.h=want;
-    }
-    el.querySelectorAll('.dbtn').forEach(function(b){
-      const v=Number(b.dataset.p);
-      b.disabled=!!gate;
-      b.classList.toggle('tight',v<f.floor+2);
-      b.classList.toggle('on',v===DSEL&&DDIR===r[1]);
-      b.classList.toggle('armed',!!DARM&&DARM.dir===r[1]&&v===DARM.pts);
-    });
-  });
-
-  const lb=dLevel('buy'), ls=dLevel('sell');
-  const bh=$('oBuyH'), sh=$('oSellH'), held=DHOLD?DHOLD.btn:null;
-  // Der gehaltene Knopf bleibt aktiv: ein disabled mitten in der Geste reisst den
-  //   Zeigerfang. Alles andere ist waehrend eines Haltens gesperrt. Das faengt auch das
-  //   pauschale Entsperren aller .obtn im finally von sendCmd wieder ein — dort kehrt die
-  //   ISRELAY-Sperre erst mit dem naechsten Tick zurueck, unsere binnen 250 ms.
-  const bx=$('oBuyHx'), sx=$('oSellHx');
-  if(bh) bh.disabled=(held===bh)?false:!!(gate||lb.err||CMDBUSY||held);
-  if(sh) sh.disabled=(held===sh)?false:!!(gate||ls.err||CMDBUSY||held);
-  if(bx&&held!==bh){ let x='—'; if(!lb.err) x=fmtPrice(lb.px,f.dg); bx.textContent=x; }
-  if(sx&&held!==sh){ let x='—'; if(!ls.err) x=fmtPrice(ls.px,f.dg); sx.textContent=x; }
-
-  const box=$('oDArmBox'), bar=$('oDBar');
-  if(box){
-    if(DARM){
-      box.style.display='';
-      let r; if(DARM.dir==='buy') r=lb; else r=ls;
-      let dirTx; if(DARM.dir==='buy') dirTx=t('order.dir.buy'); else dirTx=t('order.dir.sell');
-      let pxTx='—'; if(!r.err) pxTx=fmtPrice(r.px,f.dg);
-      const ap=$('oDArmPx'); if(ap) ap.textContent=pxTx;
-      const as=$('oDArmSub');
-      if(as) as.textContent=dirTx+' · '+de(DARM.pts,0)+' '+t('unit.points.price')
-        +' ('+de(DARM.pts/f.pipF,1)+' '+t('dist.unit.pips')+')';
-      if(!DHOLD){
-        const rest=Math.max(0,D_ARM_MS-(Date.now()-DARM.at));
-        const sc=$('oDArmSec'); if(sc) sc.textContent=de(rest/1000,1)+' s';
-        if(bar){ bar.style.background=''; bar.style.width=(rest/D_ARM_MS*100).toFixed(1)+'%'; }
-      }
-    } else {
-      box.style.display='none';
-      if(bar&&!DHOLD){ bar.style.width='0%'; bar.style.background=''; }
-    }
-  }
-
-  // Die drei Zahlen vor dem Ausloesen. Das Risiko ist eine DECKE, und die Unterzeile sagt
-  //   das auch: CalcLot rundet das Lot immer ab, der Broker-MAXLOT deckelt, InpMaxLot
-  //   deckelt — und danach rechnet der EA das Risikoprozent KLEINER neu. Mit InpMaxLot=2.0
-  //   und engem Stop greift dieser Deckel fast immer; das echte Risiko ist dann ein
-  //   Bruchteil der Decke. Groesser als die Decke wird es nur durch Schlupf oder eine
-  //   Kursluecke — nie durch die Rechnung.
-  //   Nenner von dayRisk/dayBudget ist die TAGESBASIS, nicht die Equity.
-  const st=f.st, ccy=st.ccy||'', rp=Number(st.riskPerTrade), eq=Number(st.equity);
-  const db=Number(st.dayBudget), dr=Number(st.dayRisk);
-  const left=(isFinite(db)&&isFinite(dr))?Math.max(0,db-dr):NaN;
-  const base=(Number(st.dayBase)>0)?Number(st.dayBase):0;
-  let distTx='—';
-  if(DSEL>0) distTx=de(DSEL,0)+' '+t('unit.points.price')
-    +' · '+de(DSEL/f.pipF,1)+' '+t('dist.unit.pips');
-  let riskTx='—';
-  if(rp>0&&eq>0) riskTx=t('dist.read.riskCap',{amt:money(eq*rp/100,ccy)});
-  let riskSub=t('dist.read.riskSub',{pct:de(rp,2)});
-  // riskEstimate heisst: TickValue war nicht lesbar, der EA schaetzt in der Kurswaehrung
-  //   OHNE Umrechnung. Dann ist auch diese Decke um einen Wechselkurs falsch.
-  if(st.riskEstimate) riskSub=t('dist.read.riskEst')+' '+riskSub;
-  let dayTx='—';
-  if(isFinite(left)){ dayTx=de(left,2)+' %';
-    if(base>0) dayTx+=' ≈ '+money(base*left/100,ccy); }
-  const h='<span>'+esc(t('dist.read.dist'))+'<i class="v">'+esc(distTx)+'</i></span>'
-    +'<span>'+esc(t('dist.read.risk'))+'<i class="v">'+esc(riskTx)+'</i>'
-    +'<b>'+esc(riskSub)+'</b></span>'
-    +'<span>'+esc(t('dist.read.dayLeft'))+'<i class="v">'+esc(dayTx)+'</i>'
-    +'<b>'+esc(t('dist.read.daySub',{budget:de(db,2)}))+'</b></span>';
-  const rd=$('oDRead'); if(rd&&rd.dataset.h!==h){ rd.innerHTML=h; rd.dataset.h=h; }
-
-  // Die Leitung gibt ihr Alter zu, statt es zu verstecken: jede Preiszahl auf dieser
-  //   Flaeche ist so alt wie diese Anzeige.
-  const ageS=dAgeMs()/1000;
-  const ag=$('oDAge'); if(ag) ag.textContent=t('dist.age',{sec:de(Math.min(99,ageS),1)});
-
-  // Drei Dringlichkeiten, nicht zwei: eine Anleitung in Alarmrot waere ein Fehlalarm bei
-  //   jedem Seitenaufruf — und wer Rot gewohnt ist, liest es nicht mehr, wenn es zaehlt.
-  let w='', lvl='';
-  if(gate){ w=gate; lvl=' hard'; }
-  else if(!DARM){ w=t('dist.why.pick'); lvl=' tip'; }   // v0.83: Anleitung, kein Zustand
-  else if(DARM.pts<f.floor+2){ w=t('dist.why.tight',{pts:de(DARM.pts,0),sec:de(ageS,1)}); lvl=' soft'; }
-  const why=$('oDWhy');
-  if(why){ why.className='dwhy'+lvl; why.style.display=w?'':'none'; why.textContent=w; }
-}
-
-// ---- Geste 1: tippen oder wischen. Entschieden wird beim LOSLASSEN ----------------------
-// Der Finger darf danebenlanden und OHNE abzuheben auf die richtige Stufe schieben: die
-//   Korrektur passiert VOR dem Festlegen. Die Rechtecke werden bei pointerdown EINMAL
-//   gemessen — sonst erzwaenge jedes pointermove ein Layout auf sieben Knoepfen.
-//   KEIN preventDefault hier: touch-action:pan-y soll den senkrechten Seitenscroll
-//   behalten, denn der Body ist der einzige Scroller dieser Seite.
-function dHits(strip){
-  const out=[];
-  strip.querySelectorAll('.dbtn').forEach(function(b){
-    if(b.disabled) return;
-    const r=b.getBoundingClientRect();
-    out.push({b:b,mid:(r.left+r.right)/2,p:Number(b.dataset.p)});
-  });
-  return out;
-}
-function dPick(hits,x){
-  let best=null, bd=1e9;
-  for(const h of hits){ const dd=Math.abs(x-h.mid); if(dd<bd){ bd=dd; best=h; } }
-  return best;
-}
-['oDBuy','oDSell'].forEach(function(id){
-  const s=$(id); if(!s) return;
-  s.addEventListener('pointerdown',function(ev){
-    DSKIP=false;
-    if(ev.isPrimary===false||(ev.button!=null&&ev.button>0)) return;
-    if(dGate()) return;
-    const hits=dHits(s), h=dPick(hits,ev.clientX); if(!h) return;
-    DDRAG={strip:s,dir:s.dataset.dir,pts:h.p,hits:hits};
-    try{ s.setPointerCapture(ev.pointerId); }catch(e){}
-    DSEL=h.p; DDIR=DDRAG.dir; dPaint();          // nur Vorschau, noch NICHT scharf
-  });
-  s.addEventListener('pointermove',function(ev){
-    if(!DDRAG||DDRAG.strip!==s) return;
-    const h=dPick(DDRAG.hits,ev.clientX); if(!h) return;
-    if(h.p!==DSEL){ DDRAG.pts=h.p; DSEL=h.p; dPaint(); }
-  });
-  s.addEventListener('pointerup',function(){
-    if(!DDRAG||DDRAG.strip!==s) return;
-    const g=DDRAG; DDRAG=null; DSKIP=true; dArm(g.dir,g.pts);
-  });
-  // Vom Browser weggenommen (Seitenscroll): die Wahl wird NICHT scharf. Ein wandernder
-  //   Finger wollte scrollen, nicht waehlen.
-  s.addEventListener('pointercancel',function(){
-    if(!DDRAG||DDRAG.strip!==s) return;
-    DDRAG=null; DSKIP=true; DSEL=0; DDIR=''; dPaint();
-  });
-  s.addEventListener('click',function(ev){
-    const b=ev.target.closest('.dbtn'); if(!b||b.disabled) return;
-    if(DSKIP){ DSKIP=false; return; }            // der Zeigerweg hat das schon erledigt
-    if(dGate()) return;
-    dArm(s.dataset.dir,Number(b.dataset.p));
-  });
-  s.addEventListener('keydown',function(ev){
-    const f=dFacts(); if(!f) return;
-    const rg=dRungs(f.floor); let i=rg.indexOf(DSEL); if(i<0) i=0;
-    if(ev.key==='ArrowRight'||ev.key==='ArrowUp') i=Math.min(rg.length-1,i+1);
-    else if(ev.key==='ArrowLeft'||ev.key==='ArrowDown') i=Math.max(0,i-1);
-    else return;
-    ev.preventDefault(); dArm(s.dataset.dir,rg[i]);
-  });
-});
-
-// ---- Geste 2: halten auf dem lebendigen Knopf -------------------------------------------
-[['oBuyH','buy'],['oSellH','sell']].forEach(function(r){
-  const b=$(r[0]); if(!b) return;
-  b.addEventListener('pointerdown',function(ev){ dStart(ev,b,r[1]); });
-  b.addEventListener('pointerup',function(){ if(DHOLD) dAbort(t('dist.why.tooShort')); });
-  // pointercancel ist der Abbruch durch den BROWSER, nicht durch den Nutzer. Er muss
-  //   denselben Weg nehmen und einen EIGENEN Grund nennen — sonst hoert die Fuellung
-  //   einfach auf, und der Nutzer glaubt, er habe zu kurz gehalten.
-  b.addEventListener('pointercancel',function(){ if(DHOLD) dAbort(t('dist.why.cancelled')); });
-  b.addEventListener('lostpointercapture',function(){ if(DHOLD) dAbort(t('dist.why.cancelled')); });
-  // Android: langer Druck oeffnet sonst das Kontextmenue. iOS Safari feuert dieses
-  //   Ereignis beim langen Druck NICHT — gegen die Lupe dort hilft nur ein Geraetetest.
-  b.addEventListener('contextmenu',function(ev){ ev.preventDefault(); });
-  // Der Klick wird IMMER geschluckt: preventDefault auf pointerdown unterdrueckt den
-  //   nachfolgenden CLICK nicht, und diese Knoepfe haben keinen Klickweg. Damit ist auch
-  //   die LEERTASTE auf einem fokussierten Knopf wirkungslos — statt, wie bei einem
-  //   keydown-Haltepfad fuer die Leertaste, eine Order auszuloesen, weil der Nutzer nur
-  //   scrollen wollte, die Seite sich wegen preventDefault nicht bewegte und er darum
-  //   fester und laenger drueckte.
-  b.addEventListener('click',function(ev){ ev.preventDefault(); ev.stopPropagation(); });
-  // Tastatur: NUR Enter, und derselbe Weg. Enter scrollt nicht, die Verlaengerung aus
-  //   Ungeduld kann also nicht entstehen.
-  b.addEventListener('keydown',function(ev){
-    if(ev.key!=='Enter'||ev.repeat) return;
-    ev.preventDefault(); dStart(ev,b,r[1]); });
-  b.addEventListener('keyup',function(ev){
-    if(ev.key==='Enter'&&DHOLD) dAbort(t('dist.why.tooShort')); });
-});
-
-// Wegschalten auf eine andere App, Bildschirm sperren, Tab wechseln: ein laufendes Halten
-//   wird SOFORT abgebrochen, statt eingefroren liegen zu bleiben. Zusammen mit der
-//   Schranke in dStep ist das der Riegel gegen eine Order, die beim Zurueckkommen ohne
-//   Finger auf dem Knopf herausgeht. Der Grund wird genannt, damit niemand raetselt.
-document.addEventListener('visibilitychange',function(){
-  if(document.hidden && DHOLD) dAbort(t('dist.why.cancelled'));
-});
-
-// Ein Abstand gehoert zu dem Symbol, auf dem er gewaehlt wurde: nach einem Wechsel ist
-//   dieselbe Punktzahl ein anderer Preis. Dieser Listener kommt ZUSAETZLICH zum
-//   bestehenden — addEventListener ersetzt nichts.
-(function(){
-  const sel=$('oSym'); if(!sel) return;
-  sel.addEventListener('change',function(){
-    if(DHOLD){ const h=DHOLD; DHOLD=null; dClear(h); }
-    DSEL=0; DDIR=''; DARM=null; dPaint();
-  });
-})();
-
-// Die Quittung steht in #cmdMsg unter den offenen Positionen — am Telefon mehrere
-//   Bildschirme vom Knopf entfernt. Hierher gespiegelt, ohne sendCmd anzufassen, und nur
-//   solange DECHO gesetzt ist: sonst stuende „Haelfte schliessen — erledigt" unter dem
-//   Kaufknopf. Der Inhalt ist von cmdMsg() bereits maskiert.
-(function(){
-  const src=$('cmdMsg'), dst=$('oDEcho');
-  if(!src||!dst||!window.MutationObserver) return;
-  new MutationObserver(function(){
-    if(!DECHO) return;
-    dst.innerHTML=src.innerHTML;
-    const k=src.firstElementChild;
-    if(k&&(k.classList.contains('good')||k.classList.contains('bad'))) DECHO=false;
-  }).observe(src,{childList:true,subtree:true,characterData:true});
-})();
-
-// Eigener Takt: 250 ms treiben Verfallsuhr, Alter, Sperren und die Preise auf den
-//   Knoepfen. Kein sofortiger Aufruf — die Flaeche kommt binnen 250 ms.
-setInterval(dPaint,250);
-// ==== Ende Stufe 1 =======================================================================
 function gauge(lab,remainEur,usedPct,limPct,sub){
   const f=(limPct>0&&isFinite(usedPct))?clamp(usedPct/limPct):0;   // v0.39-fix: fehlendes DD-Feld -> 0% statt NaN-CSS
   const col=f>=1?'var(--red)':f>=0.75?'var(--amber)':'var(--green)';
@@ -3038,14 +2622,9 @@ function chPrice(){
   return {bid:bid,ask:Number(d.ask),dg:Number(d.dg)||2};
 }
 function chSL(){
-  // Vorrang hat der SCHARFE Abstand: ist die Leiter scharf, dann ist dLevel() der Preis,
-  //   der beim Halten wirklich abgesetzt wuerde. Was daneben im Feld steht, ist dann nur
-  //   noch eine Notiz und darf nicht als Linie im Bild stehen.
-  if(typeof DARM!=='undefined'&&DARM){
-    const lv=dLevel(DARM.dir);
-    if(lv&&lv.px>0) return {px:lv.px,armed:true};
-    return null;
-  }
+  // v0.92: Bis hierher hatte die Abstandsleiter Vorrang vor dem Stop-Feld. Die Leiter ist
+  //   weg, damit ist das Feld die einzige Quelle — und das ist dasselbe Feld, das ein
+  //   Tipp in den Chart fuellt und das placeOrder() prueft. Eine Quelle, eine Zahl.
   const v=parseNum($('oSL').value);
   if(isNaN(v)||v<=0) return null;
   return {px:v,armed:false};
@@ -3821,8 +3400,7 @@ function chTP(){
   const rr=Number(st.rr); if(!(rr>0)) return null;
   const px=chPrice(), sl=chSL(); if(!px||!sl) return null;
   let dir='';
-  if(typeof DARM!=='undefined'&&DARM) dir=DARM.dir;
-  else if(sl.px<px.bid) dir='buy';
+  if(sl.px<px.bid) dir='buy';
   else if(sl.px>px.ask) dir='sell';
   else return null;
   const entry=(dir==='buy')?px.ask:px.bid;
@@ -4087,11 +3665,7 @@ async function tick(){
           (ACCT ? t('offline.chosen',{acct:ACCT}) : '');
       }
       $('content').style.display='none'; $('offline').style.display='block'; st.innerHTML=`<span class="off">${SVG('dot')}</span> ${esc(t('foot.noMt4'))}`; failStreak=0; return; }
-    // v0.74: Alter des Bildes MIT Zeitstempel. Aus DAGE + (jetzt − DAT) waechst das Alter
-    //   auch dann weiter, wenn tick() selbst ausfaellt — showOffline() versteckt #content
-    //   nie, die Order-Karte bliebe also bedienbar und eine eingefrorene Zahl stuende fuer
-    //   immer auf ihrem letzten guten Wert.
-    LASTSTATE=j.state; ISRELAY=!!j.relay; DAGE=(j.ageMs==null?9e9:Number(j.ageMs)); DAT=Date.now();
+    LASTSTATE=j.state; ISRELAY=!!j.relay;
     renderState(j.state,j.ageMs);
     renderGauges(j.state); renderChallenge(j.state); checkTransitions(j.state);
     renderPositions(j.state); renderOrder(j.state); planAsk(j.state);   // v0.73
