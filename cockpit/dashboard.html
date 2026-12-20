@@ -126,7 +126,15 @@
   /* v0.89: Die Marktlage. Eine Zeile je Symbol, fuenf Felder je Zeile -- M1 bis H4.
      Bewusst Farbe UND Zeichen: wer rot und gruen nicht unterscheidet, liest den Pfeil. */
   .mknote{font-size:12.5px;color:var(--txt3);line-height:1.5;margin-bottom:12px}
+  /* v0.95: Mit 120 moeglichen Symbolen ist eine Wand aus Chips keine Auswahl mehr.
+     Das Feld filtert; was ausgewaehlt ist, bleibt IMMER sichtbar -- sonst koennte man
+     ein Symbol abwaehlen wollen und es nicht mehr finden. */
+  .mkfind{width:100%;box-sizing:border-box;margin-bottom:7px;padding:8px 11px;
+    border:1px solid var(--line);border-radius:9px;background:var(--card);
+    color:var(--txt);font:600 13px/1.2 var(--mono)}
+  .mkfind::placeholder{color:var(--txt3);font-weight:500}
   .mkpick{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+  .mkpick .mkpnone{font-size:12px;color:var(--txt3);padding:4px 2px}
   .mkpick button{cursor:pointer;border:1px solid var(--line);background:var(--card2);
     color:var(--txt2);border-radius:999px;padding:5px 11px;font:700 11.5px/1 var(--mono);
     -webkit-tap-highlight-color:transparent}
@@ -1078,6 +1086,8 @@
     <h2 data-i18n="h2.market">Marktlage</h2>
     <div class="card" id="mkCard" style="padding:14px">
       <div class="mknote onote" data-i18n="market.note">Gemessen, nicht vorhergesagt: der EA liest Hochs und Tiefs und sagt, was dort steht. Jede Einstufung nennt ihre Regel. Was daraus folgt, entscheidest du.</div>
+      <input class="mkfind" id="mkFind" type="search" autocomplete="off" spellcheck="false"
+             data-i18n-ph="market.find" placeholder="Symbol suchen">
       <div class="mkpick" id="mkPick"></div>
       <div class="mkhints" id="mkHints"></div>
       <div class="mktable" id="mkTable"></div>
@@ -1864,10 +1874,16 @@ let LASTSTATE=null, LASTA=null, CCY='EUR';
 //   weiss der EA, dass jemand hinsieht.
 const MKTF=['M1','M5','M30','H1','H4'];
 let MKSY=[], MKZ=[38,62], MKOPEN='', MKDATA=null, MKT=0, MKBUSY=false;
-let MKBARS=null, MKMBUSY=false, MKSINCE={}, MKSYOPEN=[];
+let MKBARS=null, MKMBUSY=false, MKSINCE={}, MKSYOPEN=[], MKFIND='';
 try{ const o=JSON.parse(localStorage.getItem('mamalScanOpen')||'[]'); if(Array.isArray(o)) MKSYOPEN=o; }catch(e){}
 try{ const o=JSON.parse(localStorage.getItem('mamalScanSince')||'{}'); if(o&&typeof o==='object') MKSINCE=o; }catch(e){}
-try{ const a=JSON.parse(localStorage.getItem('mamalScanSyms')||'[]'); if(Array.isArray(a)) MKSY=a.slice(0,12); }catch(e){}
+// v0.95: Ob schon einmal gewaehlt wurde, ist eine ANDERE Frage als ob gerade etwas
+//   gewaehlt IST. Vorher wurde beides an derselben leeren Liste abgelesen: wer das letzte
+//   Symbol abwaehlte, bekam sofort fuenf neue -- abwaehlen war damit unmoeglich.
+let MKSYSET=false;
+try{ const raw=localStorage.getItem('mamalScanSyms');
+     if(raw!=null){ MKSYSET=true; const a=JSON.parse(raw); if(Array.isArray(a)) MKSY=a.slice(0,12); }
+}catch(e){}
 try{ const z=JSON.parse(localStorage.getItem('mamalScanZone')||'[]');
      if(Array.isArray(z)&&z.length===2) MKZ=[Number(z[0]),Number(z[1])]; }catch(e){}
 
@@ -1882,15 +1898,22 @@ function mkAll(){
   return out;
 }
 function mkSave(){
+  MKSYSET=true;
   try{ localStorage.setItem('mamalScanSyms',JSON.stringify(MKSY)); }catch(e){}
 }
 function mkPick(){
   const box=$('mkPick'); if(!box) return;
   const all=mkAll();
-  if(!MKSY.length&&all.length) MKSY=all.slice(0,5);      // beim ersten Mal die naechstliegenden
-  const h=all.map(function(sy){
-    return '<button type="button" data-sy="'+esc(sy)+'" class="'+(MKSY.indexOf(sy)>=0?'on':'')+'">'
-      +esc(sy)+'</button>'; }).join('');
+  if(!MKSYSET&&!MKSY.length&&all.length){ MKSY=all.slice(0,5); }   // nur beim allerersten Mal
+  const q=(MKFIND||'').trim().toUpperCase();
+  // Ausgewaehltes bleibt sichtbar, auch wenn der Suchtext nicht passt: sonst waere ein
+  //   Symbol auswaehlbar, aber nicht mehr abwaehlbar.
+  const show=all.filter(sy=>!q||sy.toUpperCase().indexOf(q)>=0||MKSY.indexOf(sy)>=0);
+  const h=show.length
+    ? show.map(function(sy){
+        return '<button type="button" data-sy="'+esc(sy)+'" class="'+(MKSY.indexOf(sy)>=0?'on':'')+'">'
+          +esc(sy)+'</button>'; }).join('')
+    : '<div class="mkpnone">'+esc(t('market.find.none',{q:q}))+'</div>';
   if(box.dataset.h!==h){ box.innerHTML=h; box.dataset.h=h; }
 }
 // v0.90: Ein Sinnbild aus dem Vorrat oben. Der Name kommt IMMER aus dem Code,
@@ -2269,6 +2292,8 @@ async function mkLoad(force){
     z1.value=String(MKZ[0]); z2.value=String(MKZ[1]);
     z1.addEventListener('change',zone); z2.addEventListener('change',zone);
   }
+  const find=$('mkFind');
+  if(find) find.addEventListener('input',function(){ MKFIND=find.value; mkPick(); });
   window.addEventListener('resize',function(){ mkDraw(); });
   setInterval(function(){ mkLoad(false); },4000);
 })();

@@ -155,6 +155,12 @@ extern double InpBreakEvenBufferPts = 0;           // v0.46: extra buffer in poi
 extern bool   InpTpLine             = false;       // v0.46: draggable TP line instead of auto TP from InpRR (the line wins when set)
 extern bool   InpCockpit            = true;        // v0.26: write live state for the localhost cockpit as JSON (local server required)
 extern int    InpCockpitPort        = 8730;        // v0.26: port of the local cockpit server (display/reference only)
+extern string InpQuoteSymbols       = "";          // v0.91: Symbole, die NIE aus der Kursliste fallen duerfen, mit
+                                                   //   Komma getrennt, genau wie der Broker sie schreibt, z.B.
+                                                   //   "US30,NAS100". Sie werden im ersten Durchgang geschrieben,
+                                                   //   zusammen mit dem Chartsymbol. Leer = keine Vorrangliste.
+                                                   //   Ein Symbol, das nicht in der Marktuebersicht steht, hat hier
+                                                   //   keinen Kurs -- dann hilft nur Strg+U im Terminal.
 extern int    InpScanPivotK         = 3;           // v0.90: Wendepunkt-Staerke fuer den Markt-Scanner: so viele Kerzen
                                                    //   links UND rechts muessen niedriger (bzw. hoeher) sein. 2 = sehr
                                                    //   empfindlich (Rauschen auf M1), 3 = Voreinstellung, 5-8 = nur noch
@@ -239,7 +245,7 @@ extern double InpRiskMaxPct          = 1.00;  // upper limit the selector allows
 #define GV_EFF_REQSL     "RG_EFF_REQSL"      // R7 SL mandatory (once on -> cannot be switched off intraday)
 #define GV_EFF_REQTP     "RG_EFF_REQTP"      // R7 TP-Pflicht
 #define GV_EFF_CORR      "RG_EFF_CORR"       // R17 correlation cap on/off
-#define EA_VER           "0.90"             // ONE version source (log print + cockpit JSON) — increment here
+#define EA_VER           "0.91"             // ONE version source (log print + cockpit JSON) — increment here
 #define PFX              "MMT_"
 #define SLLINE           "MMT_slline"
 #define TPLINE           "MMT_tpline"      // v0.46: optional, draggable TP line (InpTpLine); otherwise auto TP from InpRR
@@ -279,7 +285,13 @@ extern double InpRiskMaxPct          = 1.00;  // upper limit the selector allows
 #define CHARTREQ_IDLE_SEC 300                           // schaut 5 min niemand hin, wird nichts mehr geschrieben
 #define GV_CMD_PREFIX    "RG_CMD_"                      // v0.73: erledigte Befehls-IDs, ueberleben Neustart und Recompile
 #define GV_SYM_PREFIX    "RG_SYM_"                      // v0.73: welche Symbole eine lebende Instanz haben
-#define COCKPIT_QUOTE_MAX 40                            // v0.82: Obergrenze der Kursliste (siehe WriteCockpit)
+#define COCKPIT_QUOTE_MAX 120                           // v0.91: Obergrenze der Kursliste (siehe WriteCockpit)
+                                                          //   v0.82 hatte 40. Auf einem Konto mit 41 Symbolen in der
+                                                          //   Marktuebersicht fiel damit das 41. lautlos heraus -- gemessen,
+                                                          //   nicht vermutet: die Datei trug exakt 40 Eintraege und keinen
+                                                          //   einzigen Index. Wer den Deckel nicht kennt, sucht den Fehler
+                                                          //   beim Broker. 120 deckt eine volle Marktuebersicht ab; wer mehr
+                                                          //   hat, nennt die wichtigen in InpQuoteSymbols.
 // v0.89: Marktlage je Symbol und Zeiteinheit (der "Scanner"). Derselbe Grundsatz wie beim
 //   Chart: EIN Schreiber je Datei. Das Cockpit schreibt nur den Wunsch (welche Symbole),
 //   der EA nur das Ergebnis. Gerechnet wird HIER und nicht im Browser -- der EA kann Hoch,
@@ -1625,6 +1637,16 @@ void WriteScan()
 //   Die 60 Sekunden stehen bewusst an beiden Stellen gleich: eine Instanz, die als aktiv
 //   gemeldet wird, muss auch ihren Kurs mitbekommen, sonst zeigt das Cockpit ein Symbol
 //   ohne Preis an.
+// Steht das Symbol auf der Vorrangliste? Verglichen wird mit Kommas drumherum, sonst
+//   wuerde "US3" auf "US30" passen und ein Tippfehler saehe aus wie ein Treffer.
+bool InQuoteList(string sy)
+{
+   if(StringLen(InpQuoteSymbols)<=0) return false;
+   string l=InpQuoteSymbols;
+   StringReplace(l," ","");
+   return (StringFind(","+l+",", ","+sy+",")>=0);
+}
+
 bool HasLiveInstance(string sy)
 {
    string gn=GV_SYM_PREFIX+sy;
@@ -1706,8 +1728,10 @@ void WriteCockpit()
    // Mindestabstand des Stops. Die LOTGROESSE steht bewusst NICHT dabei: die rechnet CalcLot()
    // hier im EA aus Risiko und Stopabstand, und sie an zwei Stellen zu rechnen hiesse, sie
    // frueher oder spaeter an zwei Stellen verschieden zu rechnen.
-   // v0.82: Die Grenze von vierzig bleibt -- die Datei wird alle zwei Sekunden geschrieben
-   //   und soll klein bleiben. FALSCH war, WEN sie trifft: gezaehlt wurde in der Reihenfolge
+   // v0.91: Die Grenze liegt jetzt bei COCKPIT_QUOTE_MAX statt bei vierzig, und wer darueber
+   //   hinaus etwas braucht, nennt es in InpQuoteSymbols -- das steht dann im ERSTEN Durchgang
+   //   da und kann nicht mehr abgeschnitten werden.
+   // v0.82: FALSCH war frueher, WEN die Grenze trifft: gezaehlt wurde in der Reihenfolge
    //   der Marktuebersicht, und auf einem Konto mit vierzig Devisenpaaren fiel damit
    //   ausgerechnet das Symbol heraus, auf dem gehandelt wird (XAUUSD steht weiter unten).
    //   Im Cockpit blendete sich daraufhin die ganze Orderkarte aus: ohne Kurs kein Symbol,
@@ -1722,7 +1746,7 @@ void WriteCockpit()
       for(int si=0; si<stot && nq<COCKPIT_QUOTE_MAX; si++)
       {
          string sy=SymbolName(si,true);
-         bool prio=(sy==Symbol() || HasLiveInstance(sy));
+         bool prio=(sy==Symbol() || HasLiveInstance(sy) || InQuoteList(sy));
          if(pass==0 && !prio) continue;                      // erster Durchgang: nur die Wichtigen
          if(pass==1 && prio)  continue;                      // zweiter: die schon geschriebenen auslassen
          double qb=MarketInfo(sy,MODE_BID), qa=MarketInfo(sy,MODE_ASK);
