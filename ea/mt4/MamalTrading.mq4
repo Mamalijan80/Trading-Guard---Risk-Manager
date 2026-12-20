@@ -155,6 +155,10 @@ extern double InpBreakEvenBufferPts = 0;           // v0.46: extra buffer in poi
 extern bool   InpTpLine             = false;       // v0.46: draggable TP line instead of auto TP from InpRR (the line wins when set)
 extern bool   InpCockpit            = true;        // v0.26: write live state for the localhost cockpit as JSON (local server required)
 extern int    InpCockpitPort        = 8730;        // v0.26: port of the local cockpit server (display/reference only)
+extern int    InpScanPivotK         = 3;           // v0.90: Wendepunkt-Staerke fuer den Markt-Scanner: so viele Kerzen
+                                                   //   links UND rechts muessen niedriger (bzw. hoeher) sein. 2 = sehr
+                                                   //   empfindlich (Rauschen auf M1), 3 = Voreinstellung, 5-8 = nur noch
+                                                   //   deutliche Schwuenge. Wirkt sofort, ohne Neukompilieren.
 //--- v0.17: Prop-Firm-Profil, Funded-Gate, R7-Haertung, Test-Harness ---
 extern PropFirm InpPropFirm         = PF_FTMO;  // Prop-Firm-Profil (Label/Audit; Limits bleiben Inputs, pro Firma verifizieren)
 extern bool   InpFundedMode         = false; // Real/Funded: erzwingt WatchScope=TOOL_ONLY + sperrt TestMode hart
@@ -235,7 +239,7 @@ extern double InpRiskMaxPct          = 1.00;  // upper limit the selector allows
 #define GV_EFF_REQSL     "RG_EFF_REQSL"      // R7 SL mandatory (once on -> cannot be switched off intraday)
 #define GV_EFF_REQTP     "RG_EFF_REQTP"      // R7 TP-Pflicht
 #define GV_EFF_CORR      "RG_EFF_CORR"       // R17 correlation cap on/off
-#define EA_VER           "0.89"             // ONE version source (log print + cockpit JSON) — increment here
+#define EA_VER           "0.90"             // ONE version source (log print + cockpit JSON) — increment here
 #define PFX              "MMT_"
 #define SLLINE           "MMT_slline"
 #define TPLINE           "MMT_tpline"      // v0.46: optional, draggable TP line (InpTpLine); otherwise auto TP from InpRR
@@ -288,7 +292,11 @@ extern double InpRiskMaxPct          = 1.00;  // upper limit the selector allows
 #define SCAN_MAX          12                            // Symbole. Mehr waere kein Scanner mehr, sondern eine Ideenmaschine.
 #define SCAN_TFS          5                             // M1, M5, M30, H1, H4 -- genau die fuenf, die verlangt wurden
 #define SCAN_LOOK         180                           // so viele Kerzen zurueck wird nach Wendepunkten gesucht
-#define SCAN_K            2                             // Wendepunkt: so viele Kerzen links UND rechts muessen niedriger sein
+// v0.90: Die Wendepunkt-Staerke war bis v0.89 hier als "#define SCAN_K 2" festgenagelt.
+//   Zwei Kerzen links und rechts sind auf M1 Rauschen: fast jede kleine Zacke wird dann zum
+//   "letzten Hoch", und das Fibonacci liegt auf einer Bewegung, die kein Mensch als Schwung
+//   liest. Sie steht jetzt als InpScanPivotK bei den Eingaben (Voreinstellung 3), damit sie
+//   ohne Neukompilieren verstellt werden kann. Gelesen wird sie nur ueber ScanK(), gedeckelt.
 #define SCANREQ_IDLE_SEC  600                           // schaut 10 min niemand hin, wird nicht mehr gerechnet
 #define LOCKSALT         "MMT-ls-7731"                  // HMAC-light salt for the lockstate checksum
 
@@ -1448,7 +1456,7 @@ void WriteChartBars()
 //    juengere, lief die letzte Bewegung aufwaerts: 0 % am Hoch, 100 % am Tief, und der
 //    gemeldete Wert ist, wie weit der Kurs davon zurueckgelaufen ist.
 //
-//  WENDEPUNKT: eine Kerze, deren Hoch hoeher ist als die SCAN_K Kerzen links UND rechts
+//  WENDEPUNKT: eine Kerze, deren Hoch hoeher ist als die ScanK() Kerzen links UND rechts
 //    davon (fuer ein Tief umgekehrt). Die laufende Kerze zaehlt nie mit -- sie ist noch
 //    nicht fertig, und ein Wendepunkt, der sich noch aendern kann, ist keiner.
 //
@@ -1478,20 +1486,25 @@ string ScanTfName(int k)
    return "H4";
 }
 
+// Die Wendepunkt-Staerke aus der Eingabe, gedeckelt. Ohne Deckel wuerde eine 0 jede Kerze
+//   zum Wendepunkt machen und eine 500 den Suchbereich ueberschreiten.
+int ScanK(){ int k=InpScanPivotK; if(k<1) k=1; if(k>25) k=25; return k; }
+
 // Die juengsten zwei Hochs und Tiefs. Index 0 ist das juengste.
 void ScanPivots(string sy,int per,double &ph[],int &phi[],int &phn,
                                   double &pl[],int &pli[],int &pln)
 {
    phn=0; pln=0;
+   int K=ScanK();
    int bars=iBars(sy,per);
-   int last=bars-SCAN_K-1;
+   int last=bars-K-1;
    if(last>SCAN_LOOK) last=SCAN_LOOK;
-   for(int i=SCAN_K+1;i<=last;i++)        // ab 1+K: die laufende Kerze bleibt aussen vor
+   for(int i=K+1;i<=last;i++)             // ab 1+K: die laufende Kerze bleibt aussen vor
    {
       double hi=iHigh(sy,per,i), lo=iLow(sy,per,i);
       if(hi<=0 || lo<=0) continue;        // Luecke in der Historie
       bool isH=(phn<2), isL=(pln<2);
-      for(int j=1;j<=SCAN_K;j++)
+      for(int j=1;j<=K;j++)
       {
          if(isH && (iHigh(sy,per,i-j)>=hi || iHigh(sy,per,i+j)>=hi)) isH=false;
          if(isL && (iLow (sy,per,i-j)<=lo || iLow (sy,per,i+j)<=lo)) isL=false;
@@ -1517,7 +1530,7 @@ string ScanLine(string sy,int tfk)
    int err=GetLastError();
    // 4066/4073 heissen: MetaTrader laedt die Historie gerade nach. Das ist kein Fehler,
    //   sondern ein Zustand -- und er gehoert ins Cockpit, statt als 0 ausgeliefert zu werden.
-   if(bars<(SCAN_K*2+12) || err==4066 || err==4073)
+   if(bars<(ScanK()*2+12) || err==4066 || err==4073)
       return sy+";"+tfs+";9;-1;0;0;0;"+IntegerToString(dg)+";0;0\r\n";
 
    double ph[2],pl[2]; int phi[2],pli[2],phn=0,pln=0;
@@ -1598,7 +1611,7 @@ void WriteScan()
    string body="";
    for(int m=0;m<g_scanN;m++) body=body+g_scanOut[m];
    string head="#scan;"+IntegerToString((int)nowUtc)+";"+IntegerToString(g_scanN)+";"
-              +IntegerToString(tzoff)+";"+IntegerToString(SCAN_K)+";"+IntegerToString(SCAN_LOOK)+"\r\n";
+              +IntegerToString(tzoff)+";"+IntegerToString(ScanK())+";"+IntegerToString(SCAN_LOOK)+"\r\n";
 
    int w=FileOpen(COCKPIT_SCAN_TMP,FILE_WRITE|FILE_TXT|FILE_ANSI);
    if(w==INVALID_HANDLE) return;

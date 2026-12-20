@@ -1922,6 +1922,15 @@ function mkSince(key,on){
 }
 function mkSinceSave(){ try{ localStorage.setItem('mamalScanSince',JSON.stringify(MKSINCE)); }catch(e){} }
 
+function tfMs(tf){
+  const m={M1:60,M5:300,M30:1800,H1:3600,H4:14400}[tf]||60;
+  return m*1000;
+}
+function mkClock(ms){
+  if(!ms) return '\u2014';
+  const tag=(LANG==='fa')?'fa-IR-u-ca-gregory-nu-latn':(LANG==='en')?'en-GB':'de-DE';
+  return new Date(ms).toLocaleString(tag,{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+}
 function mkBar(r){
   if(!r||!(r.hi>r.lo)||r.dir===0||r.r<-0.5)
     return '<div class="mbar none">'+esc(t('market.bar.none'))+'</div>';
@@ -1981,6 +1990,11 @@ function mkMini(sym,tf,r){
                    +(px!=null?' \u00b7 '+esc(t('market.now'))+' '+esc(fmtPrice(px,r.dg)):'');
     if(z) h+='<br>'+esc(t('market.zonepx',{a:de(MKZ[0],0),b:de(MKZ[1],0),
               p1:fmtPrice(z.lo,r.dg),p2:fmtPrice(z.hi,r.dg)}));
+    // Welchen Hochpunkt und welchen Tiefpunkt der EA genommen hat, stand bisher nirgends --
+    //   und genau das war die Frage, als das Fibonacci "falsch gezogen" aussah. Jetzt steht
+    //   es als Uhrzeit da und als Markierung im Bild: nicht meine Meinung, sondern seine Wahl.
+    if(r.tHi||r.tLo) h+='<br><span title="'+esc(t('market.anchors.why'))+'">'
+      +esc(t('market.anchors',{h:mkClock(r.tHi),l:mkClock(r.tLo)}))+'</span>';
     h+='</div>';
     if(mkHit(r)) h+='<div class="mkmh">'+esc(t(r.bias===1?'market.hint.up':'market.hint.down',
       {pc:de(r.r*100,0),a:de(MKZ[0],0),b:de(MKZ[1],0)}))+'</div>';
@@ -2000,8 +2014,9 @@ async function mkMiniLoad(force){
     if(MKOPEN!==sym+'|'+tf) return;                   // zwischendurch umgeschaltet
     MKBARS={key:MKOPEN, at:Date.now(), bars:(j&&j.ok&&Array.isArray(j.bars))?j.bars:[],
             dg:(j&&j.digits!=null)?Number(j.digits):2, src:(j&&j.src)||'',
+            tzoff:(j&&j.tzoff!=null)?Number(j.tzoff):0,
             err:(j&&!j.ok)?(j.error||''):''};
-  }catch(e){ MKBARS={key:MKOPEN,at:Date.now(),bars:[],dg:2,src:'',err:String(e&&e.message||e)}; }
+  }catch(e){ MKBARS={key:MKOPEN,at:Date.now(),bars:[],dg:2,src:'',tzoff:0,err:String(e&&e.message||e)}; }
   MKMBUSY=false;
   mkRender();
 }
@@ -2067,6 +2082,28 @@ function mkDraw(){
       g.setLineDash([]);
       g.fillStyle=col('--txt3','#8a8a8a'); g.textAlign='left';
       g.fillText(o.s,W-PR+3,y);
+    }
+    // Die zwei Kerzen, auf denen das Fibonacci steht. Die Zeiten kommen vom EA in
+    //   Serverzeit; die Kerzen sind um tzoff verschoben, also muss dieselbe Verschiebung
+    //   hier abgezogen werden, sonst zeigt die Markierung auf die falsche Kerze.
+    const off=(MKBARS.tzoff||0)*1000;
+    const xAt=(ms)=>{
+      if(!ms) return null;
+      const want=ms-off; let bi=-1, best=Infinity;
+      for(let i=0;i<bars.length;i++){ const d=Math.abs(bars[i][0]-want); if(d<best){ best=d; bi=i; } }
+      if(bi<0||best>tfMs(MKOPEN.split('|')[1])*1.5) return null;   // ausserhalb des Ausschnitts
+      return PL+bi*cw+cw/2;
+    };
+    const xH=xAt(r.tHi), xL=xAt(r.tLo), yH=Y(r.hi), yL=Y(r.lo);
+    if(xH!=null&&xL!=null){
+      g.strokeStyle=col('--accent','#0a66ff'); g.lineWidth=1.4; g.setLineDash([]);
+      g.beginPath(); g.moveTo(xH,yH); g.lineTo(xL,yL); g.stroke();
+    }
+    g.fillStyle=col('--accent','#0a66ff');
+    for(const a of [{x:xH,y:yH},{x:xL,y:yL}]){
+      if(a.x==null) continue;
+      g.beginPath(); g.arc(a.x,a.y,3.2,0,6.2832); g.fill();
+      g.strokeStyle=col('--card','#fff'); g.lineWidth=1.2; g.stroke();
     }
     const now=mkPx(r);
     if(now!=null){
