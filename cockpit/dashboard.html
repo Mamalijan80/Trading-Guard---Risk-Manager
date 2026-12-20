@@ -133,12 +133,23 @@
     border:1px solid var(--line);border-radius:9px;background:var(--card);
     color:var(--txt);font:600 13px/1.2 var(--mono)}
   .mkfind::placeholder{color:var(--txt3);font-weight:500}
-  .mkpick{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
-  .mkpick .mkpnone{font-size:12px;color:var(--txt3);padding:4px 2px}
+  .mkpbox{margin-bottom:12px}
+  .mkpick{display:flex;flex-wrap:wrap;gap:5px}
+  .mkpnone{font-size:12px;color:var(--txt3);padding:4px 2px}
+  .mkpnote{font-size:12px;line-height:1.5;color:var(--txt3);margin-bottom:7px}
   .mkpick button{cursor:pointer;border:1px solid var(--line);background:var(--card2);
     color:var(--txt2);border-radius:999px;padding:5px 11px;font:700 11.5px/1 var(--mono);
+    display:inline-flex;align-items:center;gap:4px;
     -webkit-tap-highlight-color:transparent}
   .mkpick button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .mkpick button .ic{width:12px;height:12px;vertical-align:0}
+  /* Der Stern ist nur gefuellt, wenn das Symbol Favorit IST -- umrandet heisst "noch nicht". */
+  .mkpick button.on .ic{fill:currentColor}
+  .mkfbtn{cursor:pointer;display:inline-flex;align-items:center;gap:5px;margin-top:8px;
+    border:1px solid var(--line);background:transparent;color:var(--txt2);
+    border-radius:9px;padding:7px 12px;font:700 11.5px/1 var(--mono);
+    -webkit-tap-highlight-color:transparent}
+  .mkfbtn .ic{width:14px;height:14px;vertical-align:0}
   /* ==== v0.92: Hinweisliste ganz oben =======================================
      Vorher lag der Hinweis im aufgeklappten Teil einer einzelnen Zeile. Wer
      nicht aufklappte, sah nie, dass einer zutraf -- und WELCHE Zeiteinheit
@@ -846,6 +857,7 @@
 <symbol id="ic-down" viewBox="0 0 24 24"><path d="M12 17.5l-7-11h14z" fill="currentColor" stroke="none"/></symbol>
 <symbol id="ic-flat" viewBox="0 0 24 24"><path d="M5.5 12h13" stroke-width="2.6"/></symbol>
 <symbol id="ic-chev" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
+<symbol id="ic-star" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.8.85-4.2 4.1 1 5.75L12 16.9l-5.2 2.7 1-5.75-4.2-4.1 5.8-.85z"/></symbol>
 </defs></svg>
 <div class="wrap">
   <header>
@@ -1086,9 +1098,10 @@
     <h2 data-i18n="h2.market">Marktlage</h2>
     <div class="card" id="mkCard" style="padding:14px">
       <div class="mknote onote" data-i18n="market.note">Gemessen, nicht vorhergesagt: der EA liest Hochs und Tiefs und sagt, was dort steht. Jede Einstufung nennt ihre Regel. Was daraus folgt, entscheidest du.</div>
+      <div class="mkpnote" id="mkFavNote" data-i18n="market.fav.how" style="display:none">Tippe ein Symbol an, um es zu den Favoriten zu nehmen oder daraus zu entfernen. Nur Favoriten stehen danach zur Auswahl &mdash; so bleibt die Liste kurz.</div>
       <input class="mkfind" id="mkFind" type="search" autocomplete="off" spellcheck="false"
-             data-i18n-ph="market.find" placeholder="Symbol suchen">
-      <div class="mkpick" id="mkPick"></div>
+             data-i18n-ph="market.find" placeholder="Symbol suchen" style="display:none">
+      <div class="mkpbox" id="mkPick"></div>
       <div class="mkhints" id="mkHints"></div>
       <div class="mktable" id="mkTable"></div>
       <div class="mkzone">
@@ -1302,7 +1315,7 @@ function renderState(s,ageMs){
   pill.querySelector('.dot').style.background=fg; $('pillTx').textContent=s.status;
   $('chip').textContent=(s.account?t('acct.chip',{0:s.account}):'')+s.symbol+' · '+s.tf; $('equity').textContent=money(s.equity,s.ccy);   // v0.37: Kontonummer zeigen (bei mehreren Terminals)
   const r=blockReason(s), bn=$('banner'); bn.style.display='block';
-  const stale = ageMs!=null && ageMs>20000;   // MT4/EA no longer writes -> state no longer trustworthy
+  const stale = ageMs!=null && ageMs>STALE_MS;   // MT4/EA no longer writes -> state no longer trustworthy
   // v0.74-fix: AutoTrading aus ist KEINE Sperre, sondern das Gegenteil. Hier stand bisher
   //   „Aktuell keine neuen Trades: AutoTrading ist AUS" — genau falsch herum. Neue Trades
   //   sind dann voll moeglich, von Hand im MetaTrader, ohne jede Pruefung; gesperrt ist
@@ -1674,11 +1687,22 @@ function paintQuote(st){
     lock(true);                                   // ohne Kurs kann keine Order geprueft werden
     return;
   }
-  lock(ISRELAY);                                  // auf einem Relay lehnt /cmd/send ohnehin ab
+  // v0.96 (Luecke 5.10): Schreibt MetaTrader nicht mehr, ist dieser Kurs der ZULETZT
+  //   bekannte -- und er sieht genauso aus wie ein lebender. Ein Tab, der seit zehn Minuten
+  //   offen steht, bot bis hierher zwei voll bedienbare Knoepfe an, und der EA haette den
+  //   Befehl nach seiner Rueckkehr bis zu InpCmdMaxAgeSec (120 s) spaeter noch ausgefuehrt:
+  //   eine Order auf einem Preis, den in dem Moment niemand gesehen hat.
+  const stale=(LASTAGE==null)||LASTAGE>ORDMAX;
+  lock(ISRELAY||stale);
   box.innerHTML=esc(t('quote.bid'))+' <b>'+esc(fmtPrice(d.bid,d.dg))+'</b>'
               +'<span>'+esc(t('quote.ask'))+' <b>'+esc(fmtPrice(d.ask,d.dg))+'</b></span>'
               +'<span>'+esc(t('quote.spread'))+' <b>'+esc(((d.ask-d.bid)/(d.pt||1)).toFixed(0))+'</b> '
               +esc(t('unit.points.price'))+'</span>';
+  // Steht MT4, ist jede Feinpruefung am Stop gegenstandslos -- der Satz hier muss der sein,
+  //   der erklaert, warum die Knoepfe grau sind.
+  if(stale){ warn.style.display='';
+             warn.textContent=t('order.warn.stale',{s:(LASTAGE==null?'?':Math.round(LASTAGE/1000))});
+             return; }
   const sl=parseNum($('oSL').value);
   if(isNaN(sl)||sl<=0){ warn.style.display='none'; return; }
   // Auf welcher Seite der Stop steht, entscheidet die Richtung — beide koennen nicht gleich-
@@ -1702,6 +1726,9 @@ function placeOrder(isBuy){
   const sy=$('oSym').value, sl=parseNum($('oSL').value);
   const q=(LASTSTATE&&LASTSTATE.quotes)||{}, d=q[sy];
   if(!sy||!d){ cmdMsg('bad',t('order.err.noQuote')); return; }
+  // v0.96 (Luecke 5.10): zweiter Riegel, falls die Knoepfe doch bedienbar sind -- der
+  //   Vollbild-Chart loest denselben Weg aus. Der dritte und entscheidende sitzt im Server.
+  if((LASTAGE==null)||LASTAGE>ORDMAX){ cmdMsg('bad',t('order.err.stale')); return; }
   if(isNaN(sl)||sl<=0){ cmdMsg('bad',t('order.err.noStop')); return; }
   if(isBuy && sl>=d.bid){ cmdMsg('bad',t('order.err.buyStop')); return; }
   if(!isBuy && sl<=d.ask){ cmdMsg('bad',t('order.err.sellStop')); return; }
@@ -1709,7 +1736,13 @@ function placeOrder(isBuy){
   // Die Rueckfrage nennt alles, was die Order ausmacht. Ein "Wirklich?" ohne Zahlen ist beim
   //   zweiten Mal nur noch ein Klick.
   if(!confirm(t('order.confirm',{dir:dir,sym:sy,sl:fmtPrice(sl,d.dg),px:fmtPrice(isBuy?d.ask:d.bid,d.dg)}))) return;
-  sendCmd(isBuy?'buy':'sell',sy,String(sl),dir+' '+sy);
+  // v0.96 (Luecke 5.10, der eigentliche Fund): Der Server prueft seit v0.73, wie alt das
+  //   Kursbild war, auf dem eine Eroeffnung beruht (OPEN_MAX_ARM_MS) -- aber dieser Weg hat
+  //   `armedms` NIE mitgeschickt, und ohne die Angabe prueft er nicht, statt zu sperren. Die
+  //   Pruefung war damit seit drei Fassungen wirkungslos. Hier steht das Alter des Zustands,
+  //   aus dem die angezeigten Geld- und Briefkurse stammen: genau die Zahl, die sie meint.
+  sendCmd(isBuy?'buy':'sell',sy,String(sl),dir+' '+sy,
+          '&armedms='+encodeURIComponent(String(Math.max(0,Math.round(LASTAGE==null?9e6:LASTAGE)))));
 }
 $('oBuy').addEventListener('click',()=>placeOrder(true));
 $('oSell').addEventListener('click',()=>placeOrder(false));
@@ -1864,6 +1897,12 @@ setInterval(paintLock,1000);   // smooth clock between the polls
 
 // ==== v0.39: Puffer-Tacho ====
 let LASTSTATE=null, LASTA=null, CCY='EUR';
+const STALE_MS=20000;                 // ab hier nennt das Band oben "MT4 haelt an"
+// v0.96 (Luecke 5.10): Wie alt die Kursinformation ist, entscheidet, ob eroeffnet werden
+//   darf. Diese Grenze gehoert dem SERVER (OPEN_MAX_ARM_MS) -- er setzt sie durch, er
+//   schickt sie mit, und die Oberflaeche sperrt genau dieselbe. Eine zweite Zahl hier waere
+//   eine zweite Wahrheit: der Knopf saehe bedienbar aus und der Server lehnte trotzdem ab.
+let LASTAGE=null, ORDMAX=15000;
 
 // ==== v0.89: Die Marktlage ============================================================
 // Was hier steht, ist GEMESSEN und nicht vorhergesagt, und jede Einstufung nennt ihre
@@ -1884,6 +1923,14 @@ let MKSYSET=false;
 try{ const raw=localStorage.getItem('mamalScanSyms');
      if(raw!=null){ MKSYSET=true; const a=JSON.parse(raw); if(Array.isArray(a)) MKSY=a.slice(0,12); }
 }catch(e){}
+// v0.96: 120 Symbole sind eine Wand, keine Auswahl. Favoriten sind die kurze Liste, aus
+//   der gewaehlt wird; die vollstaendige Liste steht nur noch hinter einem Knopf. Dieselbe
+//   Unterscheidung wie oben: "noch nie Favoriten gesetzt" ist etwas anderes als "keine".
+//   MKEDIT ist absichtlich NICHT gespeichert: die Ansicht kommt immer aufgeraeumt zurueck.
+let MKFAV=[], MKFAVSET=false, MKEDIT=null;
+try{ const raw=localStorage.getItem('mamalScanFav');
+     if(raw!=null){ MKFAVSET=true; const a=JSON.parse(raw); if(Array.isArray(a)) MKFAV=a; }
+}catch(e){}
 try{ const z=JSON.parse(localStorage.getItem('mamalScanZone')||'[]');
      if(Array.isArray(z)&&z.length===2) MKZ=[Number(z[0]),Number(z[1])]; }catch(e){}
 
@@ -1901,19 +1948,59 @@ function mkSave(){
   MKSYSET=true;
   try{ localStorage.setItem('mamalScanSyms',JSON.stringify(MKSY)); }catch(e){}
 }
+function mkFavSave(){
+  MKFAVSET=true;
+  try{ localStorage.setItem('mamalScanFav',JSON.stringify(MKFAV)); }catch(e){}
+}
+// Nimmt ein Symbol aus der AUSWAHL und raeumt weg, was daran haengt. Es gibt zwei Wege
+//   hierher -- abwaehlen und aus den Favoriten entfernen -- und beide muessen dasselbe tun,
+//   sonst bleibt ein Kerzenbild offen, das niemand mehr sieht und das weiter /series fragt.
+function mkDrop(sy){
+  const i=MKSY.indexOf(sy); if(i<0) return false;
+  MKSY.splice(i,1);
+  if(MKOPEN&&MKOPEN.split('|')[0]===sy){ MKOPEN=''; MKBARS=null; }
+  MKSYOPEN=MKSYOPEN.filter(x=>MKSY.indexOf(x)>=0);
+  try{ localStorage.setItem('mamalScanOpen',JSON.stringify(MKSYOPEN)); }catch(e){}
+  return true;
+}
 function mkPick(){
   const box=$('mkPick'); if(!box) return;
   const all=mkAll();
-  if(!MKSYSET&&!MKSY.length&&all.length){ MKSY=all.slice(0,5); }   // nur beim allerersten Mal
-  const q=(MKFIND||'').trim().toUpperCase();
-  // Ausgewaehltes bleibt sichtbar, auch wenn der Suchtext nicht passt: sonst waere ein
-  //   Symbol auswaehlbar, aber nicht mehr abwaehlbar.
-  const show=all.filter(sy=>!q||sy.toUpperCase().indexOf(q)>=0||MKSY.indexOf(sy)>=0);
-  const h=show.length
-    ? show.map(function(sy){
-        return '<button type="button" data-sy="'+esc(sy)+'" class="'+(MKSY.indexOf(sy)>=0?'on':'')+'">'
-          +esc(sy)+'</button>'; }).join('')
-    : '<div class="mkpnone">'+esc(t('market.find.none',{q:q}))+'</div>';
+  // v0.96: Beim allerersten Mal eine kurze, brauchbare Liste statt der ganzen Wand.
+  //   mkAll() beginnt mit den Symbolen, auf denen eine EA-Instanz laeuft, dann das
+  //   Chart-Symbol, dann die Marktuebersicht -- die ersten zwoelf sind also die
+  //   naheliegendsten, nicht die alphabetisch ersten.
+  if(!MKFAVSET&&!MKFAV.length&&all.length){ MKFAV=all.slice(0,12); }
+  if(!MKSYSET&&!MKSY.length&&all.length){ MKSY=MKFAV.slice(0,5); }
+  // Ohne einen einzigen Favoriten waere die normale Ansicht leer. Dann gleich die volle
+  //   Liste zeigen, statt jemanden vor ein leeres Feld zu setzen.
+  if(MKEDIT===null&&all.length) MKEDIT=!MKFAV.length;
+  const find=$('mkFind'), note=$('mkFavNote');
+  if(find) find.style.display=MKEDIT?'':'none';
+  if(note) note.style.display=MKEDIT?'':'none';
+  let h;
+  if(MKEDIT){
+    const q=(MKFIND||'').trim().toUpperCase();
+    // Hier filtert die Suche STRENG, anders als die Auswahl in v0.95. Dort musste
+    //   Gewaehltes sichtbar bleiben, weil es sonst nicht mehr abzuwaehlen war. Hier gilt das
+    //   nicht: Favoriten stehen ohnehin alle in der normalen Ansicht, und wer "us30" tippt,
+    //   will ein Ergebnis sehen und nicht eines plus zwoelf Favoriten.
+    const show=all.filter(sy=>!q||sy.toUpperCase().indexOf(q)>=0);
+    h=(show.length
+        ? '<div class="mkpick">'+show.map(function(sy){
+            return '<button type="button" data-fav="'+esc(sy)+'" class="'+(MKFAV.indexOf(sy)>=0?'on':'')+'">'
+              +SVG('star')+esc(sy)+'</button>'; }).join('')+'</div>'
+        : '<div class="mkpnone">'+esc(t('market.find.none',{q:q}))+'</div>')
+      +'<button type="button" class="mkfbtn" data-done="1">'+SVG('check')+esc(t('market.fav.done'))+'</button>';
+  } else {
+    h=(MKFAV.length
+        ? '<div class="mkpick">'+MKFAV.map(function(sy){
+            return '<button type="button" data-sy="'+esc(sy)+'" class="'+(MKSY.indexOf(sy)>=0?'on':'')+'">'
+              +esc(sy)+'</button>'; }).join('')+'</div>'
+        : '<div class="mkpnone">'+esc(t('market.fav.none'))+'</div>')
+      +'<button type="button" class="mkfbtn" data-edit="1">'+SVG('star')
+      +esc(t('market.fav.edit',{n:MKFAV.length,all:all.length}))+'</button>';
+  }
   if(box.dataset.h!==h){ box.innerHTML=h; box.dataset.h=h; }
 }
 // v0.90: Ein Sinnbild aus dem Vorrat oben. Der Name kommt IMMER aus dem Code,
@@ -2250,13 +2337,30 @@ async function mkLoad(force){
 (function(){
   const pick=$('mkPick'), tab=$('mkTable'), z1=$('mkZ1'), z2=$('mkZ2');
   if(pick) pick.addEventListener('click',function(ev){
-    const b=ev.target.closest('button'); if(!b||!b.dataset.sy) return;
-    const sy=b.dataset.sy, i=MKSY.indexOf(sy);
+    const b=ev.target.closest('button'); if(!b) return;
+    const f=$('mkFind');
+    // v0.96: Zwei Ansichten, und immer nur EINE auf dem Schirm -- damit ein Tipp auf ein
+    //   Symbol genau eine Bedeutung hat. Normal: waehlt fuer die Marktlage. In der
+    //   Favoritenauswahl: macht zum Favoriten. Beides gleichzeitig anzubieten waere die
+    //   Art Doppeldeutigkeit, die dieser Reiter schon zweimal losgeworden ist.
+    if(b.dataset.edit||b.dataset.done){
+      MKEDIT=!!b.dataset.edit; MKFIND=''; if(f) f.value='';
+      mkPick(); return;
+    }
+    if(b.dataset.fav){
+      const sy=b.dataset.fav, i=MKFAV.indexOf(sy);
+      if(i>=0){
+        MKFAV.splice(i,1);
+        // Was kein Favorit mehr ist, muss auch aus der Auswahl: sonst bliebe es gewaehlt,
+        //   waere aber nirgends mehr zu sehen -- und damit nicht mehr abzuwaehlen. Genau
+        //   der Fehler, der in v0.95 das Abwaehlen unmoeglich gemacht hatte.
+        if(mkDrop(sy)) mkSave();
+      } else MKFAV.push(sy);
+      mkFavSave(); mkRender(); mkLoad(true); return;
+    }
+    if(!b.dataset.sy) return;
     // Zwoelf ist die Grenze des EA. Mehr waere ohnehin kein Ueberblick mehr.
-    if(i>=0) MKSY.splice(i,1); else if(MKSY.length<12) MKSY.push(sy);
-    if(MKOPEN&&MKSY.indexOf(MKOPEN.split('|')[0])<0){ MKOPEN=''; MKBARS=null; }
-    MKSYOPEN=MKSYOPEN.filter(x=>MKSY.indexOf(x)>=0);
-    try{ localStorage.setItem('mamalScanOpen',JSON.stringify(MKSYOPEN)); }catch(e){}
+    if(!mkDrop(b.dataset.sy) && MKSY.length<12) MKSY.push(b.dataset.sy);
     mkSave(); mkRender(); mkLoad(true);
   });
   if(tab) tab.addEventListener('click',function(ev){
@@ -3791,7 +3895,8 @@ async function tick(){
           (ACCT ? t('offline.chosen',{acct:ACCT}) : '');
       }
       $('content').style.display='none'; $('offline').style.display='block'; st.innerHTML=`<span class="off">${SVG('dot')}</span> ${esc(t('foot.noMt4'))}`; failStreak=0; return; }
-    LASTSTATE=j.state; ISRELAY=!!j.relay;
+    LASTSTATE=j.state; ISRELAY=!!j.relay; LASTAGE=j.ageMs;
+    if(Number.isFinite(j.openMaxArmMs)) ORDMAX=j.openMaxArmMs;
     renderState(j.state,j.ageMs);
     renderGauges(j.state); renderChallenge(j.state); checkTransitions(j.state);
     renderPositions(j.state); renderOrder(j.state); planAsk(j.state);   // v0.73

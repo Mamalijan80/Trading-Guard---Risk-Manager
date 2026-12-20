@@ -57,7 +57,7 @@ const auth  = require('./auth');
 // Diese Konstante ist ab hier die einzige Quelle. Sie geht in die Startausgabe, in /state
 // und von dort in die Fusszeile. Beim Hochzaehlen NUR hier anfassen — package.json traegt
 // dieselbe Nummer, und cockpit/vercheck.py haelt beide zusammen.
-const SRV_VER = '0.95';
+const SRV_VER = '0.96';
 
 // PORT ohne Praefix ist die Konvention der PaaS-Anbieter (Railway, Heroku, Fly) — sie geben
 // den Port vor. MAMAL_PORT hat Vorrang, damit lokal nichts kippt.
@@ -1466,7 +1466,10 @@ function handler(req, res) {
   //   dieselbe Seite wie ein ausgeschaltetes MetaTrader: „warte auf MetaTrader“. Die
   //   Ursache stand nur in einer Zeile beim Start, die niemand mehr liest, wenn der
   //   Server als Dienst ohne Fenster laeuft. Zwei Zahlen hier trennen die beiden Faelle.
-  if (p === '/state')     return sendJson(res, { ok: true, state: readState(acct), ageMs: stateAgeMs(acct), serverPort: PORT, srv: SRV_VER, relay: !!RELAY_ROOT, accounts: accountsList(),
+  // v0.96 (Luecke 5.10): openMaxArmMs geht mit, damit die Oberflaeche dieselbe Grenze
+  //   sperrt, die der Server durchsetzt. Stuende die Zahl im Dashboard noch einmal, waeren
+  //   es zwei Wahrheiten, die auseinanderlaufen, sobald eine von beiden angefasst wird.
+  if (p === '/state')     return sendJson(res, { ok: true, state: readState(acct), ageMs: stateAgeMs(acct), openMaxArmMs: OPEN_MAX_ARM_MS, serverPort: PORT, srv: SRV_VER, relay: !!RELAY_ROOT, accounts: accountsList(),
                             scan: { dirs: allFilesDirs().length, first: currentFiles() || '' } });
 
   // v0.76: Kerzen fuer den Chart. Ohne sym das Symbol des Charts, auf dem der EA

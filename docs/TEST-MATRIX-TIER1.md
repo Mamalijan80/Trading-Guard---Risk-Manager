@@ -1,6 +1,6 @@
 # Tier-1 Rule Test Matrix — Mamal-Trading
 
-_As of: 2026-12-20, against **EA v0.89 / cockpit v0.92**. Tests 0–4 were written against EA v0.35 and are unchanged in substance — their input names were re-checked against v0.89 and still exist. **Test 5 was rewritten for v0.92:** the distance ladder it used to describe was removed, and the section now covers the order path as it actually is, plus two gaps that removal left behind. (R22 „Nur Panel-Trades“ / panel trades only + persistent R7 grace + healing period.) Order = liability risk (axis 3), descending. Test on **demo** only. Check off: ☐ open · ✅ passed · ❌ bug._
+_As of: 2026-12-20, against **EA v0.92 / cockpit v0.96**. Tests 0–4 were written against EA v0.35 and are unchanged in substance — their input names were re-checked against v0.89 and still exist. **Test 5 was rewritten for v0.92:** the distance ladder it used to describe was removed, and the section now covers the order path as it actually is, plus the gaps that removal left behind — **5.10 was closed in v0.96, and the row now records that the gap as first written was partly wrong**; 5.11 is still open. (R22 „Nur Panel-Trades“ / panel trades only + persistent R7 grace + healing period.) Order = liability risk (axis 3), descending. Test on **demo** only. Check off: ☐ open · ✅ passed · ❌ bug._
 
 > **Ground rule:** Every test is a promised feature. Anything marked ❌ here you may NOT promise in marketing until it is ✅.
 
@@ -167,16 +167,22 @@ The whole path: tap the chart → the price lands in the stop field → press Ka
 | 5.8 | Relay copy (`MAMAL_FILES_ROOT`) | Open the page | Both buttons `disabled` (`ISRELAY`). `/cmd/send` would refuse anyway — this is the belt to that braces | ☐ |
 | 5.9 | **Two tabs**, or phone + laptop, each confirms once | Fire both within 120 s | **Two orders, and that is correct** — two deliberate confirmations are two trades. `CMDBUSY` only guards inside one page; the page sends no `key`. Written down so nobody mistakes it for dedup | ☐ |
 
-### 5b — **GAP**: what the ladder refused and the card does not
+### 5b — stale data and the order buttons (5.10 closed in v0.96; 5.11 still open)
 
-Both rows describe the ladder’s behaviour up to v0.91. The order card never had either check, so removing the ladder removed the strictest path. **Expected = what it should do; today it will not.**
+**Correction to the record, because the gap as first written was partly wrong.** 5.10 claimed that with MT4 stopped „the command lands in the queue“. It does not: `/cmd/send` has refused **every** command for an account whose state is older than 20 s since well before v0.92. What was actually broken was two different things. **First, the browser lied** — the buttons stayed fully operable and you only learned otherwise after pressing. **Second, and this is the one that mattered:** `OPEN_MAX_ARM_MS` (15 s, the age of the PRICE an opening rests on) has existed in `/cmd/send` since v0.73, and the buy/sell path **never sent `armedms`** — the server does not check when the field is missing, so that rule had been inert for three releases. v0.96 sends it, and the server now also sends the limit back in `/state` so the browser locks on the same number it will be judged by.
 
-| # | Setup | Steps | Expected (not yet true) | Status |
+| # | Setup | Steps | Expected | Status |
 |---|---|---|---|---|
-| 5.10 | **MT4 actually stopped**, state older than 20 s | Press Kaufen with a valid stop | Buttons should be locked. **Today:** the banner says „Daten veraltet“, the buttons still work, the command lands in the queue and `InpCmdMaxAgeSec=120` means the EA executes it **up to two minutes later**, when MT4 comes back — on a price nobody looked at | ☐ GAP |
+| 5.10 | **MT4 actually stopped** (close the terminal), state older than 15 s | Open the trade tab and look at Kaufen / Verkaufen | Both buttons **grey**, and a sentence names the cause: „MetaTrader meldet sich seit N s nicht. Der Kurs ist der zuletzt bekannte — Kaufen und Verkaufen sind gesperrt.“ | ☐ |
+| 5.10a | Same, forcing it past the browser | `curl -X POST 'http://127.0.0.1:8730/cmd/send?acct=<KONTO>&cmd=buy&sym=XAUUSD&a1=4300&armedms=17000'` | Refused: „Dieses Niveau ist 17 s alt. Fuer eine Eroeffnung sind hoechstens 15 s zugelassen“ | ☐ |
+| 5.10b | **MT4 alive**, state one second old, but an old price | same call with `armedms=16000` | Refused by the same rule. This is the point of the row: what decides is the age of the PRICE the decision rested on, not how fresh the server’s last look happens to be | ☐ |
+| 5.10c | MT4 alive, normal case | same call with `armedms=3000` | Accepted — proves the guard is not simply blocking everything | ☐ |
+| 5.10d | MT4 stopped | Press a **closing** command (Alles schliessen / Symbol schliessen) | Also refused, with „Konto … meldet sich gerade nicht“. Deliberate: a receipt would never arrive. Noted so nobody reads it as a bug | ☐ |
 | 5.11 | Day lock, cooldown, week lock or max-loss warning active | Press Kaufen | Buttons should be locked with the **same** reason the banner gives. **Today:** the order goes out and the EA refuses it. The refusal is correct and visible — but the button offered something it knew would fail | ☐ GAP |
 
-**Verdict on these two:** the EA remains the authority and does refuse (5.11), so no money is at risk there. **5.10 is different** — nothing refuses a two-minute-old intention. Fix before the live phase.
+**What is left after v0.96, and it cannot be closed from the cockpit:** a command accepted while the data was fresh still sits in `mamal_cmdq.txt` until the EA reads it, and `InpCmdMaxAgeSec` (default **120 s**) decides how long it stays valid. If MetaTrader freezes right after the order is accepted and returns within two minutes, it fires. **That window is an EA input on the chart** — lowering it to 20–30 s needs no recompile and no F7. Decide the number before the live phase.
+
+**5.11 stays open on purpose:** the EA remains the authority and refuses visibly, so no money is at risk — only the button offers something it knows will fail.
 
 ### 5c — Server-side guards (test with `curl`, not through the page)
 
