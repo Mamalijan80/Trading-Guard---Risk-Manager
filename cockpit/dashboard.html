@@ -4077,9 +4077,16 @@ async function tick(){
         if(++deadSel>=3){ deadSel=0; ACCT=''; localStorage.removeItem('mamalAcct'); prevS=null; loadAnalytics(); loadEquity(); }
       } else {
         deadSel=0;
-        $('offlineWhy').textContent=ACCT?t('offline.chosen',{acct:ACCT}):'';
+        // v0.91: Wenn GAR KEIN Konto geliefert wird, ist die Frage nicht "laeuft MT4?",
+        //   sondern "schaut dieser Server ueberhaupt an die richtige Stelle?". Beides sah
+        //   bis heute gleich aus. j.scan beantwortet es ohne Protokolldatei.
+        const sc=j.scan||{}, na=!(j.accounts||[]).length;
+        $('offlineWhy').textContent =
+          (na && sc.dirs===0)  ? t('offline.nodirs') :
+          (na && sc.dirs>0)    ? t('offline.nodata',{n:sc.dirs,dir:sc.first||'?'}) :
+          (ACCT ? t('offline.chosen',{acct:ACCT}) : '');
       }
-      $('content').style.display='none'; $('offline').style.display='block'; st.innerHTML=`<span class="off">${esc(t('foot.noMt4'))}</span>`; failStreak=0; return; }
+      $('content').style.display='none'; $('offline').style.display='block'; st.innerHTML=`<span class="off">${SVG('dot')}</span> ${esc(t('foot.noMt4'))}`; failStreak=0; return; }
     // v0.74: Alter des Bildes MIT Zeitstempel. Aus DAGE + (jetzt − DAT) waechst das Alter
     //   auch dann weiter, wenn tick() selbst ausfaellt — showOffline() versteckt #content
     //   nie, die Order-Karte bliebe also bedienbar und eine eingefrorene Zahl stuende fuer

@@ -57,7 +57,7 @@ const auth  = require('./auth');
 // Diese Konstante ist ab hier die einzige Quelle. Sie geht in die Startausgabe, in /state
 // und von dort in die Fusszeile. Beim Hochzaehlen NUR hier anfassen — package.json traegt
 // dieselbe Nummer, und cockpit/vercheck.py haelt beide zusammen.
-const SRV_VER = '0.90';
+const SRV_VER = '0.91';
 
 // PORT ohne Praefix ist die Konvention der PaaS-Anbieter (Railway, Heroku, Fly) — sie geben
 // den Port vor. MAMAL_PORT hat Vorrang, damit lokal nichts kippt.
@@ -1461,7 +1461,13 @@ function handler(req, res) {
   //   kaeme in einem Container an, den kein MetaTrader liest). Ohne dieses Kennzeichen hat die
   //   Oberflaeche davon nichts gewusst und zeigte "Kaufen"/"Verkaufen" voll bedienbar an —
   //   am Handy der gefaehrlichst aussehende Knopf der Seite, und er konnte nie etwas ausloesen.
-  if (p === '/state')     return sendJson(res, { ok: true, state: readState(acct), ageMs: stateAgeMs(acct), serverPort: PORT, srv: SRV_VER, relay: !!RELAY_ROOT, accounts: accountsList() });
+  // v0.91: `scan` sagt, WO dieser Server gesucht hat. Am 20.12. lief das Cockpit zwei
+  //   Stunden unter dem falschen Windows-Benutzer, fand dessen leere Ordner und zeigte
+  //   dieselbe Seite wie ein ausgeschaltetes MetaTrader: „warte auf MetaTrader“. Die
+  //   Ursache stand nur in einer Zeile beim Start, die niemand mehr liest, wenn der
+  //   Server als Dienst ohne Fenster laeuft. Zwei Zahlen hier trennen die beiden Faelle.
+  if (p === '/state')     return sendJson(res, { ok: true, state: readState(acct), ageMs: stateAgeMs(acct), serverPort: PORT, srv: SRV_VER, relay: !!RELAY_ROOT, accounts: accountsList(),
+                            scan: { dirs: allFilesDirs().length, first: currentFiles() || '' } });
 
   // v0.76: Kerzen fuer den Chart. Ohne sym das Symbol des Charts, auf dem der EA
   //   laeuft — das ist in aller Regel genau das, was gehandelt werden soll.

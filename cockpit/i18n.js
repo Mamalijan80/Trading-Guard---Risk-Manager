@@ -221,6 +221,8 @@ window.MAMAL_I18N = {
   "market.none": "Noch kein Symbol gewählt — tippe oben eins an.",
   "market.foot": "zuletzt gemessen {t} · Wendepunkt = {k} Kerzen links und rechts · {n} Kerzen zurück",
   "market.foot.wait": "warte auf die erste Messung des EA — braucht nach dem Einschalten eine halbe Minute",
+  "offline.nodirs": "Dieser Server findet keinen einzigen MT4-Datenordner — läuft er unter dem richtigen Windows-Benutzer?",
+  "offline.nodata": "{n} Datenordner durchsucht, in keinem liegt eine Datei des EA — z. B. {dir}",
   "chart.close.title": "Restzeit bis zum Schluss der laufenden Kerze. Gerechnet aus der Öffnungszeit dieser Kerze plus der Zeiteinheit — also aus derselben Datei wie die Kerzen, nicht aus der Uhr dieses Geräts. Steht hier ein Strich, ist die Reihe alt: Markt zu, oder es schreibt kein MetaTrader.",
   "chart.full.title": "Chart im Vollbild — mit Kaufen und Verkaufen am unteren Rand",
   "chart.full.exit": "Vollbild verlassen",
@@ -494,7 +496,7 @@ window.MAMAL_I18N = {
   "foot.fresh.delayed": "verzögert",
   "foot.fresh.stopped": "MT4 gestoppt?",
   "foot.funded": " (FUNDED)",
-  "foot.noConnection": "● keine Verbindung zu MT4",
+  "foot.noConnection": "keine Verbindung zu MT4",
   "foot.serverOffline": "Server offline? · keine Antwort vom Cockpit-Server",
   "foot.portMismatch.badge": "EA-Input {port}",
   "foot.portMismatch.title": "Der EA-Panel-Button öffnet localhost:{eaPort} — dort läuft nichts. InpCockpitPort auf {srvPort} setzen.",
@@ -641,8 +643,8 @@ window.MAMAL_I18N = {
   "foot.mtStopped": "MT4 gestoppt?",
   "foot.portMismatch": "EA-Input {0}",
   "foot.portMismatch.tip": "Der EA-Panel-Button öffnet localhost:{0} — dort läuft nichts. InpCockpitPort auf {1} setzen.",
-  "foot.noServer": "● Server offline? · keine Antwort vom Cockpit-Server",
-  "foot.noMt4": "● keine Verbindung zu MT4"
+  "foot.noServer": "Server offline? · keine Antwort vom Cockpit-Server",
+  "foot.noMt4": "keine Verbindung zu MT4"
  },
  "en": {
   "app.title": "Mamal-Trading · Cockpit",
@@ -830,6 +832,8 @@ window.MAMAL_I18N = {
   "market.none": "No symbol chosen yet — tap one above.",
   "market.foot": "last measured {t} · pivot = {k} candles either side · {n} candles back",
   "market.foot.wait": "waiting for the EA\u2019s first reading — takes about half a minute after switching on",
+  "offline.nodirs": "This server finds no MT4 data folder at all — is it running as the right Windows user?",
+  "offline.nodata": "Searched {n} data folder(s); none holds a file from the EA — e.g. {dir}",
   "chart.close.title": "Time left until the running candle closes. Computed from that candle’s open time plus the timeframe — so from the same file as the candles, not from this device’s clock. A dash means the series is stale: market closed, or no MetaTrader writing.",
   "chart.full.title": "Full-screen chart — with buy and sell along the bottom",
   "chart.full.exit": "Leave full screen",
@@ -1103,7 +1107,7 @@ window.MAMAL_I18N = {
   "foot.fresh.delayed": "delayed",
   "foot.fresh.stopped": "MT4 stopped?",
   "foot.funded": " (FUNDED)",
-  "foot.noConnection": "● no connection to MT4",
+  "foot.noConnection": "no connection to MT4",
   "foot.serverOffline": "Server offline? · no response from the cockpit server",
   "foot.portMismatch.badge": "EA input {port}",
   "foot.portMismatch.title": "The EA panel button opens localhost:{eaPort} — nothing is running there. Set InpCockpitPort to {srvPort}.",
@@ -1250,8 +1254,8 @@ window.MAMAL_I18N = {
   "foot.mtStopped": "MT4 stopped?",
   "foot.portMismatch": "EA input {0}",
   "foot.portMismatch.tip": "The EA panel button opens localhost:{0} — nothing runs there. Set InpCockpitPort to {1}.",
-  "foot.noServer": "● Server offline? · no response from the cockpit server",
-  "foot.noMt4": "● no connection to MT4"
+  "foot.noServer": "Server offline? · no response from the cockpit server",
+  "foot.noMt4": "no connection to MT4"
  },
  "fa": {
   "app.title": "Mamal-Trading · کاکپیت",
@@ -1439,6 +1443,8 @@ window.MAMAL_I18N = {
   "market.none": "هنوز نمادی انتخاب نشده — بالا یکی را بزن.",
   "market.foot": "آخرین اندازه‌گیری {t} · نقطهٔ چرخش = {k} کندل در هر طرف · {n} کندل به عقب",
   "market.foot.wait": "در انتظار نخستین اندازه‌گیری اکسپرت — پس از روشن‌شدن حدود نیم دقیقه طول می‌کشد",
+  "offline.nodirs": "این سرور هیچ پوشه‌ی داده‌ی MT4 پیدا نمی‌کند — آیا با کاربر درست ویندوز اجرا می‌شود؟",
+  "offline.nodata": "{n} پوشه‌ی داده بررسی شد، در هیچ‌کدام فایلی از EA نیست — مثلاً {dir}",
   "chart.close.title": "زمان باقی‌مانده تا بسته‌شدن کندل جاری. از زمان بازشدن همان کندل به‌علاوهٔ بازهٔ زمانی حساب می‌شود — یعنی از همان فایلی که کندل‌ها از آن می‌آیند، نه از ساعت این دستگاه. خط تیره یعنی داده کهنه است: بازار بسته است یا متاتریدری نمی‌نویسد.",
   "chart.full.title": "نمودار تمام‌صفحه — با دکمه‌های خرید و فروش در پایین",
   "chart.full.exit": "خروج از تمام‌صفحه",
@@ -1712,7 +1718,7 @@ window.MAMAL_I18N = {
   "foot.fresh.delayed": "با تأخیر",
   "foot.fresh.stopped": "MT4 متوقف شده؟",
   "foot.funded": " (FUNDED)",
-  "foot.noConnection": "● ارتباطی با MT4 نیست",
+  "foot.noConnection": "ارتباطی با MT4 نیست",
   "foot.serverOffline": "سرور آفلاین است؟ · پاسخی از سرور کاکپیت نیست",
   "foot.portMismatch.badge": "ورودی EA {port}",
   "foot.portMismatch.title": "دکمهٔ پنل EA آدرس localhost:{eaPort} را باز می‌کند — آنجا چیزی اجرا نمی‌شود. InpCockpitPort را روی {srvPort} بگذار.",
@@ -1859,7 +1865,7 @@ window.MAMAL_I18N = {
   "foot.mtStopped": "MT4 متوقف شده؟",
   "foot.portMismatch": "ورودی EA {0}",
   "foot.portMismatch.tip": "دکمه پنل EA آدرس localhost:{0} را باز می‌کند — آنجا چیزی اجرا نمی‌شود. InpCockpitPort را روی {1} بگذار.",
-  "foot.noServer": "● سرور آفلاین است؟ · پاسخی از سرور Cockpit نیست",
-  "foot.noMt4": "● ارتباطی با MT4 نیست"
+  "foot.noServer": "سرور آفلاین است؟ · پاسخی از سرور Cockpit نیست",
+  "foot.noMt4": "ارتباطی با MT4 نیست"
  }
 };
