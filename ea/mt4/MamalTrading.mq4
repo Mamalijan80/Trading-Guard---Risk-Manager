@@ -84,7 +84,7 @@ extern double InpMinRR              = 0;     // R8 minimum risk-reward ratio OFF
 extern double InpRR                 = 2.0;   // Auto-TP
 extern double InpMinStopPips        = 0;     // R15 min SL OFF (user request: M1 scalping needs tight stops; 0=off). The broker minimum distance (STOPLEVEL) stays hard.
 extern double InpMaxLot             = 0;     // R15 (0=off)
-extern int    InpMinGapSec          = 0;     // R14 minimum pause OFF (v0.20, on request; 0=off)
+extern int    InpMinGapSec          = 30;    // R14 minimum pause 30 s (v0.94; was 0=off since v0.20 on request). NICHT als Stapelbremse gedacht -- das macht seit v0.93 R5b ueber die ANZAHL. 30 s fangen Doppelklick und Tilt-Klicken ab, ohne M1-Scalping zu verbieten (vgl. InpMinStopPips)
 extern int    InpRevengeMin         = 0;     // R25 revenge window OFF (v0.20, on request; 0=off)
 extern bool   InpUseSession         = false; // R16
 extern int    InpSessionStart       = 8;     // R16
@@ -95,7 +95,7 @@ extern bool   InpUseCorrCap         = true;  // R17
 extern double InpCorrCapPct         = 1.5;   // R17
 extern double InpWeeklyLossPct      = 5.0;   // R18 (0=off)
 extern int    InpDeRiskAfter        = 2;     // R19
-extern double InpDeRiskFactor       = 1.0;   // R19 de-risk ladder OFF (v0.20, on request; 1.0=off)
+extern double InpDeRiskFactor       = 0.5;   // R19 de-risk ladder: ab InpDeRiskAfter Verlusten in Folge nur noch halbes Risiko (v0.94; war 1.0=off seit v0.20 auf Wunsch). Greift NICHT ins Scalping ein, es verkleinert nur das Lot
 extern bool   InpFomoGate           = false; // R9
 extern int    InpFomoSeconds        = 7;     // R9
 extern bool   InpJournal            = true;  // R11
@@ -245,7 +245,7 @@ extern double InpRiskMaxPct          = 1.00;  // upper limit the selector allows
 #define GV_EFF_REQSL     "RG_EFF_REQSL"      // R7 SL mandatory (once on -> cannot be switched off intraday)
 #define GV_EFF_REQTP     "RG_EFF_REQTP"      // R7 TP-Pflicht
 #define GV_EFF_CORR      "RG_EFF_CORR"       // R17 correlation cap on/off
-#define EA_VER           "0.93"             // ONE version source (log print + cockpit JSON) — increment here
+#define EA_VER           "0.94"             // ONE version source (log print + cockpit JSON) — increment here
 #define PFX              "MMT_"
 #define SLLINE           "MMT_slline"
 #define TPLINE           "MMT_tpline"      // v0.46: optional, draggable TP line (InpTpLine); otherwise auto TP from InpRR

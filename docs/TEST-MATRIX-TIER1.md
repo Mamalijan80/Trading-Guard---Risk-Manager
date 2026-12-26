@@ -1,6 +1,6 @@
 # Tier-1 Rule Test Matrix — Mamal-Trading
 
-_As of: 2026-12-26, against **EA v0.93 / cockpit v0.98**. Tests 0–4 were written against EA v0.35 and are unchanged in substance — their input names were re-checked against v0.89 and still exist. **Test 5 was rewritten for v0.92:** the distance ladder it used to describe was removed, and the section now covers the order path as it actually is, plus the gaps that removal left behind — **5.10 was closed in v0.96** — and the row records that the gap as first written was partly wrong — **5.11 in v0.97**. (R22 „Nur Panel-Trades“ / panel trades only + persistent R7 grace + healing period.) Order = liability risk (axis 3), descending. Test on **demo** only. Check off: ☐ open · ✅ passed · ❌ bug._
+_As of: 2026-12-26, against **EA v0.94 / cockpit v0.98**. Tests 0–4 were written against EA v0.35 and are unchanged in substance — their input names were re-checked against v0.89 and still exist. **Test 5 was rewritten for v0.92:** the distance ladder it used to describe was removed, and the section now covers the order path as it actually is, plus the gaps that removal left behind — **5.10 was closed in v0.96** — and the row records that the gap as first written was partly wrong — **5.11 in v0.97**. (R22 „Nur Panel-Trades“ / panel trades only + persistent R7 grace + healing period.) Order = liability risk (axis 3), descending. Test on **demo** only. Check off: ☐ open · ✅ passed · ❌ bug._
 
 > **Ground rule:** Every test is a promised feature. Anything marked ❌ here you may NOT promise in marketing until it is ✅.
 
@@ -257,7 +257,8 @@ The user, 26.12.2026: „nach 2 losses, wieder auf ein chart wieder 2 Trades set
 | 6.4 | Streak 3, cooldown expired (wait it out or shorten `InpCooldownMin`) | Open one | **Allowed.** The floor of 1 exists so an expired cooldown cannot silently lock the account until midnight — `GV_CONSEC` is only cleared by a win or the day rollover | ☐ |
 | 6.5 | Any state with `slotsFree = 0` | Look at the trade tab | Kaufen/Verkaufen grey with the streak-cap sentence; **the banner stays green** — this is „close one first", not an account lock; closing buttons operable | ☐ |
 | 6.6 | Same | Close one position | Buttons operable again within ~2 s, no reload | ☐ |
-| 6.7 | Settings, independent of R5b | Set `InpDeRiskFactor = 0.5` and `InpMinGapSec = 300` on the chart (no F7) | `"disabled"` in `mamal_cockpit.json` loses `R19` and `R14`; from the 2nd consecutive loss the lot is halved, and entries less than 5 min apart are refused with „R14 Mindestpause" | ☐ |
+| 6.7 | **New defaults in v0.94.** On the charts that already run the EA, set `InpDeRiskFactor = 0.5` and `InpMinGapSec = 30` by hand once — MT4 stores inputs per chart, so a changed source default does not reach them | Look at `"disabled"` after the EA reloads | `R19` and `R14` are gone from the list; from the 2nd consecutive loss the lot is halved, and a second entry within 30 s is refused with „R14 Mindestpause" | ☐ |
+| 6.8 | A chart the EA has never been on | Attach the EA | `InpMinGapSec` shows **30** and `InpDeRiskFactor` **0.5** without touching anything — this is what the default change actually buys, and the only place it shows | ☐ |
 
 **Why R5b is not in `blockReason()` and does not colour the banner:** it is a capacity limit, not a lock — the same shape as R12 heat, which is also not treated as one. Saying „ACCOUNT LOCKED" when the honest sentence is „close one first" would be the same kind of lie this matrix keeps removing.
 
