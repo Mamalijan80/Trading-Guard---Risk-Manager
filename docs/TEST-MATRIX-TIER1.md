@@ -1,6 +1,6 @@
 # Tier-1 Rule Test Matrix — Mamal-Trading
 
-_As of: 2026-12-20, against **EA v0.92 / cockpit v0.97**. Tests 0–4 were written against EA v0.35 and are unchanged in substance — their input names were re-checked against v0.89 and still exist. **Test 5 was rewritten for v0.92:** the distance ladder it used to describe was removed, and the section now covers the order path as it actually is, plus the gaps that removal left behind — **5.10 was closed in v0.96** — and the row records that the gap as first written was partly wrong — **5.11 in v0.97**. (R22 „Nur Panel-Trades“ / panel trades only + persistent R7 grace + healing period.) Order = liability risk (axis 3), descending. Test on **demo** only. Check off: ☐ open · ✅ passed · ❌ bug._
+_As of: 2026-12-26, against **EA v0.93 / cockpit v0.98**. Tests 0–4 were written against EA v0.35 and are unchanged in substance — their input names were re-checked against v0.89 and still exist. **Test 5 was rewritten for v0.92:** the distance ladder it used to describe was removed, and the section now covers the order path as it actually is, plus the gaps that removal left behind — **5.10 was closed in v0.96** — and the row records that the gap as first written was partly wrong — **5.11 in v0.97**. (R22 „Nur Panel-Trades“ / panel trades only + persistent R7 grace + healing period.) Order = liability risk (axis 3), descending. Test on **demo** only. Check off: ☐ open · ✅ passed · ❌ bug._
 
 > **Ground rule:** Every test is a promised feature. Anything marked ❌ here you may NOT promise in marketing until it is ✅.
 
@@ -230,6 +230,36 @@ The market tab is new and shows prices, swings and hints. It is the one part of 
 
 **What this section cannot cover.** Everything after the queue file belongs to the EA and is tested in tests 1–4: whether `DoEntry` sizes the lot, whether R1/R3/R8 bite, whether the stop lands on the right side. The browser’s own promise is narrower and exactly this: **what you confirmed is what was sent, once, or nothing was sent at all.**
 ---
+
+## Test 6 — R5b STREAK CAP (EA v0.93, new — found by the user, not by a test)
+
+The user, 26.12.2026: „nach 2 losses, wieder auf ein chart wieder 2 Trades setzen kann und das kann man auf andere charts dann wieder machen". He was right, and the reason is worth stating exactly, because two thirds of what looked wrong was not.
+
+* **The cooldown at 3 is a setting, not a bug.** `InpCooldownAfter = 3` (R5). At two losses, trading is open on purpose.
+* **Other charts never gave a fresh allowance.** `GV_CONSEC` and the per-trade „already counted" markers are MT4 GlobalVariables, which are **terminal-wide**. All charts of one account share one counter and no closed trade is counted twice. The suspicion was reasonable and the measurement did not support it.
+* **What was meant to bite after two losses was switched off in his own configuration** — `InpDeRiskAfter = 2` but `InpDeRiskFactor = 1.0`, and the branch requires `< 1.0`. The EA had been saying so all along: `"disabled"` in `mamal_cockpit.json` contains `R19`, and `R14` (`InpMinGapSec = 0`, no minimum pause) as well.
+* **The real hole:** R5 counts only **closed** trades, and nothing limited the **number** of simultaneously open positions. Open three at two losses and the cooldown is only set when the third one closes — too late to prevent any of them. Only R12 (total open risk) capped it, at roughly eight positions with 0.25 % risk each.
+
+**R5b** caps concurrent positions at what is left of the loss budget: `SlotsAllowed() = EffCooldownAfter() − consec`, floored at 1, counted account-wide across all charts with the same scope filter as `TotalOpenRiskPct`.
+
+| streak | positions allowed at once |
+|---|---|
+| 0 | 3 |
+| 1 | 2 | 
+| 2 | **1** |
+| 3 or more (after an expired cooldown) | 1 — never 0 |
+
+| # | Setup | Steps | Expected | Status |
+|---|---|---|---|---|
+| 6.1 | Fresh day, no losses | Open three positions, try a fourth | Fourth refused: „Serien-Deckel – 3 offen, mehr als 3 gleichzeitig sind bei Verlustserie 0 nicht erlaubt" · journal line `BLOCKED … R5b Serien-Deckel` | ☐ |
+| 6.2 | **The reported case.** Two consecutive losses, one position open | Try to open a second — on the **same** chart and then on **another** chart | Both refused, same message. This is the row that proves the complaint is fixed | ☐ |
+| 6.3 | Two losses, nothing open | Open one | Allowed. The cap is 1, not 0 | ☐ |
+| 6.4 | Streak 3, cooldown expired (wait it out or shorten `InpCooldownMin`) | Open one | **Allowed.** The floor of 1 exists so an expired cooldown cannot silently lock the account until midnight — `GV_CONSEC` is only cleared by a win or the day rollover | ☐ |
+| 6.5 | Any state with `slotsFree = 0` | Look at the trade tab | Kaufen/Verkaufen grey with the streak-cap sentence; **the banner stays green** — this is „close one first", not an account lock; closing buttons operable | ☐ |
+| 6.6 | Same | Close one position | Buttons operable again within ~2 s, no reload | ☐ |
+| 6.7 | Settings, independent of R5b | Set `InpDeRiskFactor = 0.5` and `InpMinGapSec = 300` on the chart (no F7) | `"disabled"` in `mamal_cockpit.json` loses `R19` and `R14`; from the 2nd consecutive loss the lot is halved, and entries less than 5 min apart are refused with „R14 Mindestpause" | ☐ |
+
+**Why R5b is not in `blockReason()` and does not colour the banner:** it is a capacity limit, not a lock — the same shape as R12 heat, which is also not treated as one. Saying „ACCOUNT LOCKED" when the honest sentence is „close one first" would be the same kind of lie this matrix keeps removing.
 
 ## Scope gap = honest product limit (path 1)
 

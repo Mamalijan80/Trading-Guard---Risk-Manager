@@ -245,7 +245,7 @@ extern double InpRiskMaxPct          = 1.00;  // upper limit the selector allows
 #define GV_EFF_REQSL     "RG_EFF_REQSL"      // R7 SL mandatory (once on -> cannot be switched off intraday)
 #define GV_EFF_REQTP     "RG_EFF_REQTP"      // R7 TP-Pflicht
 #define GV_EFF_CORR      "RG_EFF_CORR"       // R17 correlation cap on/off
-#define EA_VER           "0.92"             // ONE version source (log print + cockpit JSON) — increment here
+#define EA_VER           "0.93"             // ONE version source (log print + cockpit JSON) — increment here
 #define PFX              "MMT_"
 #define SLLINE           "MMT_slline"
 #define TPLINE           "MMT_tpline"      // v0.46: optional, draggable TP line (InpTpLine); otherwise auto TP from InpRR
@@ -1783,7 +1783,7 @@ void WriteCockpit()
    j=j+StringFormat("\"protOff\":%d,\"tightenOnly\":%s,", (int)GlobalVariableGet(GV_PROTOFF), JB(TightenOn()));   // v0.30: protection-off counter + self-lock status (§06: latched actual state, not the raw input)
    j=j+StringFormat("\"dayRisk\":%s,\"dayBudget\":%s,", DoubleToString(dayR,2), DoubleToString(EffDay(),2));
    j=j+StringFormat("\"heat\":%s,\"heatCap\":%s,\"ideaCap\":%s,\"riskPerTrade\":%s,\"riskNextWeek\":%s,", DoubleToString(heat,2), DoubleToString(EffHeat(),2), DoubleToString(EffIdeaCap(),2), DoubleToString(EffRiskPct(),2), DoubleToString(PendingWeekRisk(),2));   // v0.36: wirksames Risiko/Trade (Wochenwahl) + vorgemerkte Erhoehung
-   j=j+StringFormat("\"consec\":%d,\"lockAfter\":%d,\"cooldownAfter\":%d,\"cooldownSec\":%d,\"cooldownMin\":%d,", consec, EffLockAfter(), EffCooldownAfter(), cdSec, EffCooldownMin());
+   j=j+StringFormat("\"consec\":%d,\"lockAfter\":%d,\"cooldownAfter\":%d,\"cooldownSec\":%d,\"cooldownMin\":%d,\"slotsFree\":%d,\"slotsAllowed\":%d,", consec, EffLockAfter(), EffCooldownAfter(), cdSec, EffCooldownMin(), SlotsFree(), SlotsAllowed());
    j=j+StringFormat("\"weekDD\":%s,\"weekLimit\":%s,", DoubleToString(weekDD,2), DoubleToString(EffWeekLoss(),2));
    j=j+StringFormat("\"targetPct\":%s,\"profitPct\":%s,\"givebackPct\":%s,", DoubleToString(InpDailyTargetPct,2), DoubleToString(profitPct,2), DoubleToString(EffGivebackPct(),2));
    j=j+StringFormat("\"dayLock\":%s,\"hardLock\":%s,\"weekLock\":%s,\"targetHit\":%s,\"baseWarn\":%s,\"cooldown\":%s,\"offSession\":%s,\"maxWarn\":%s,\"weekRiskPending\":%s,\"lockWhy\":%d,", JB(IsDayLocked()), JB(IsHardLocked()), JB(IsWeekLocked()), JB(TargetHit()), JB(BaseWarn()), JB(CooldownActive()), JB(OffSession()), JB(maxw), JB(WeekRiskPending()), (IsLocked() && GlobalVariableCheck(GV_LOCK_WHY)) ? (int)GlobalVariableGet(GV_LOCK_WHY) : 0);   // §06-fix: maxWarn as its own flag — otherwise the dashboard showed green "Alles frei" (all clear) while the EA blocked every trade; v0.62: weekRiskPending (R23) likewise
@@ -3693,6 +3693,38 @@ double IdeaOpenRiskPct(string s,bool isBuy,bool conservative=false)
    }
    return sum;
 }
+// v0.93 (R5b): WIE VIELE POSITIONEN DUERFEN GLEICHZEITIG OFFEN SEIN?
+//   So viele, wie bis zum Cooldown noch Verluste uebrig sind. Der Grund ist ein Loch in R5,
+//   das der Nutzer am 26.12.2026 gefunden hat: R5 zaehlt nur GESCHLOSSENE Trades, der
+//   Cooldown entsteht also erst, wenn der dritte Verlust realisiert ist. Wer bei zwei
+//   Verlusten drei Positionen gleichzeitig eroeffnet, hat die Regel ueberholt, bevor sie
+//   greifen kann -- und das ging ueber beliebig viele Charts, weil nichts die ANZAHL
+//   begrenzt hat, nur das Gesamtrisiko (R12: rund acht Positionen bei 0,25 % je Trade).
+//   Hier wird aus der nachtraeglichen Regel eine vorausschauende.
+int OpenInScopeCount()
+{
+   int n=0;
+   for(int i=OrdersTotal()-1;i>=0;i--)
+   {
+      if(!OrderSelect(i,SELECT_BY_POS,MODE_TRADES)) continue;
+      int t=OrderType(); if(t!=OP_BUY && t!=OP_SELL) continue;   // Pendings sind noch keine Position
+      if(!InScope(OrderMagicNumber())) continue;                 // GENAU der Umfang von TotalOpenRiskPct
+      n++;
+   }
+   return n;
+}
+int SlotsAllowed()
+{
+   int left=EffCooldownAfter()-(int)GlobalVariableGet(GV_CONSEC);
+   // Untergrenze 1, und sie ist kein Schoenheitsfehler: GV_CONSEC wird nur von einem Gewinn
+   //   oder vom Tageswechsel genullt. Nach einem ABGELAUFENEN Cooldown steht die Serie noch
+   //   auf 3 -- ohne diese Zeile waere das Konto bis Mitternacht tot, und zwar ohne dass
+   //   irgendeine Sperre im Cockpit das anzeigt. Ein stiller Totalblock ist schlimmer als
+   //   eine zu milde Regel.
+   if(left<1) left=1;
+   return left;
+}
+int SlotsFree(){ int f=SlotsAllowed()-OpenInScopeCount(); return (f<0)?0:f; }
 double SLLinePrice(){ if(ObjectFind(0,SLLINE)<0) return 0.0; return ObjectGetDouble(0,SLLINE,OBJPROP_PRICE,0); }
 
 int LotDigits(double step){ if(step>=1.0) return 0; if(step>=0.1) return 1; if(step>=0.01) return 2; if(step>=0.001) return 3; return 4; }   // §07-fix: decimal places from the broker lot step instead of a fixed 2
@@ -3741,6 +3773,11 @@ void DoEntry(bool isBuy,double slOverride=0)
    if(MaxLossWarnActive()){ Notify(TF("block.maxLossWarn",DoubleToString(TotalDDpct(),2),DoubleToString(EffMaxLoss(),1))); Journal("BLOCKED",Symbol(),dir,0,0,0,0,0,"R4b Warn-Gate"); return; }
    if(TargetHit()){ Notify(T("block.targetHit")); Journal("BLOCKED",Symbol(),dir,0,0,0,0,0,"R13 daily target"); return; }
    if(CooldownActive()){ int remm=(int)(((datetime)GlobalVariableGet(GV_COOLDOWN)-SrvTime())/60)+1; Notify(TF("block.cooldown",IntegerToString(remm))); Journal("BLOCKED",Symbol(),dir,0,0,0,0,0,"cooldown"); return; }
+   // R5b gehoert direkt hinter R5: es ist dieselbe Regel, nur bevor der Schaden zaehlbar ist.
+   if(SlotsFree()<1)
+   { Notify(TF("block.slots",IntegerToString(OpenInScopeCount()),IntegerToString(SlotsAllowed()),
+                             IntegerToString((int)GlobalVariableGet(GV_CONSEC))));
+     Journal("BLOCKED",Symbol(),dir,0,0,0,0,0,"R5b Serien-Deckel"); return; }
    if(OffSession()){ Notify(T("block.offSession")); Journal("BLOCKED",Symbol(),dir,0,0,0,0,0,"R16 Session/News"); return; }
    if(RevengeBlocked(Symbol(),isBuy)){ Notify(T("block.revenge")); Journal("BLOCKED",Symbol(),dir,0,0,0,0,0,"R25 Revenge"); return; }
    if(InpMinGapSec>0)
@@ -3923,6 +3960,7 @@ string T(string k)
    if(k=="block.slMinPips") return en?"Mamal: SL too close — at least {0} pips distance needed (R15).":"Mamal: SL zu nah — mindestens {0} Pips Abstand noetig (R15).";
    if(k=="block.slSideBuy") return en?"Mamal: For a BUY the SL line must sit BELOW the current price.":"Mamal: Fuer einen BUY muss die SL-Linie UNTER dem aktuellen Preis liegen.";
    if(k=="block.slSideSell") return en?"Mamal: For a SELL the SL line must sit ABOVE the current price.":"Mamal: Fuer einen SELL muss die SL-Linie UEBER dem aktuellen Preis liegen.";
+   if(k=="block.slots") return en?"Mamal: Streak cap - {0} open, more than {1} at once is not allowed with a losing streak of {2}. Close one first (R5b).":"Mamal: Serien-Deckel - {0} offen, mehr als {1} gleichzeitig sind bei Verlustserie {2} nicht erlaubt. Erst eine schliessen (R5b).";
    if(k=="block.targetHit") return en?"Mamal: Daily target hit — lock in the gain, no new trades today (R13).":"Mamal: Tagesziel erreicht — Gewinn sichern, heute keine neuen Trades mehr (R13).";
    if(k=="block.weekRiskMissing") return en?"Mamal: Type this week's risk in the panel and confirm with SET — then trading is open.":"Mamal: Bitte zuerst das Wochen-Risiko im Panel eintippen und mit SETZEN bestaetigen — danach ist Handeln frei.";
    if(k=="box.header.blocked") return en?"NOT POSSIBLE — REASON:":"NICHT MOEGLICH — GRUND:";

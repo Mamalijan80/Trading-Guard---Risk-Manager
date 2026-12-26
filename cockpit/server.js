@@ -57,7 +57,7 @@ const auth  = require('./auth');
 // Diese Konstante ist ab hier die einzige Quelle. Sie geht in die Startausgabe, in /state
 // und von dort in die Fusszeile. Beim Hochzaehlen NUR hier anfassen — package.json traegt
 // dieselbe Nummer, und cockpit/vercheck.py haelt beide zusammen.
-const SRV_VER = '0.97';
+const SRV_VER = '0.98';
 
 // PORT ohne Praefix ist die Konvention der PaaS-Anbieter (Railway, Heroku, Fly) — sie geben
 // den Port vor. MAMAL_PORT hat Vorrang, damit lokal nichts kippt.

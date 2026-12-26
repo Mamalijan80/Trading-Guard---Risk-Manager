@@ -1701,7 +1701,14 @@ function paintQuote(st){
   //   weiss, dass es abgelehnt wird. Schliessen bleibt erreichbar, lock() fasst nur
   //   Kaufen und Verkaufen an.
   const blocked=st?blockReason(st):'';
-  lock(ISRELAY||stale||!!blocked);
+  // v0.98 (R5b): Der EA deckelt seit v0.93 die ANZAHL gleichzeitig offener Positionen auf
+  //   das, was bis zum Cooldown an Verlusten uebrig ist. Das ist KEINE Kontosperre -- es
+  //   heisst "erst eine schliessen" -- darum steht es nicht in blockReason() und faerbt das
+  //   Band oben nicht rot. Die zwei Knoepfe muessen es trotzdem zeigen, sonst bieten sie
+  //   wieder etwas an, das der EA sicher abweist. Fehlt das Feld (aelterer EA), wird nicht
+  //   gesperrt statt alles zu sperren -- dieselbe Haltung wie bei armedms.
+  const noSlot=!!(st&&st.slotsFree===0);
+  lock(ISRELAY||stale||!!blocked||noSlot);
   box.innerHTML=esc(t('quote.bid'))+' <b>'+esc(fmtPrice(d.bid,d.dg))+'</b>'
               +'<span>'+esc(t('quote.ask'))+' <b>'+esc(fmtPrice(d.ask,d.dg))+'</b></span>'
               +'<span>'+esc(t('quote.spread'))+' <b>'+esc(((d.ask-d.bid)/(d.pt||1)).toFixed(0))+'</b> '
@@ -1715,6 +1722,8 @@ function paintQuote(st){
   //   zweitrangig. Darunter die Feinpruefung am Stop, die nur zaehlt, wenn ueberhaupt
   //   eroeffnet werden darf.
   if(blocked){ warn.style.display=''; warn.textContent=t('order.warn.blocked',{why:blocked}); return; }
+  if(noSlot){ warn.style.display='';
+              warn.textContent=t('order.warn.slots',{max:(st.slotsAllowed||1),c:(st.consec||0)}); return; }
   const sl=parseNum($('oSL').value);
   if(isNaN(sl)||sl<=0){ warn.style.display='none'; return; }
   // Auf welcher Seite der Stop steht, entscheidet die Richtung — beide koennen nicht gleich-
@@ -1743,6 +1752,8 @@ function placeOrder(isBuy){
   if((LASTAGE==null)||LASTAGE>ORDMAX){ cmdMsg('bad',t('order.err.stale')); return; }
   { const why=LASTSTATE?blockReason(LASTSTATE):'';
     if(why){ cmdMsg('bad',t('order.err.blocked',{why:why})); return; } }
+  if(LASTSTATE&&LASTSTATE.slotsFree===0){
+    cmdMsg('bad',t('order.err.slots',{max:(LASTSTATE.slotsAllowed||1)})); return; }
   if(isNaN(sl)||sl<=0){ cmdMsg('bad',t('order.err.noStop')); return; }
   if(isBuy && sl>=d.bid){ cmdMsg('bad',t('order.err.buyStop')); return; }
   if(!isBuy && sl<=d.ask){ cmdMsg('bad',t('order.err.sellStop')); return; }
